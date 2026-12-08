@@ -1,0 +1,17 @@
+{
+  "name": "cinzas-do-trono",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Action RPG 2D em pixel art, fantasia sombria. Canvas 2D + WebAudio, sem dependências de runtime.",
+  "scripts": {
+    "start": "node tools/serve.mjs . 8080",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "build": "node tools/build.mjs",
+    "serve:dist": "node tools/serve.mjs dist 8081"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

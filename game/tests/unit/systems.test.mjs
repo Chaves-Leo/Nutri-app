@@ -1,0 +1,175 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newProfile } from '../../src/systems/profile.js';
+import * as inv from '../../src/systems/inventory.js';
+import { computeStats } from '../../src/systems/stats.js';
+import { craft, recipeStatus, upgrade, upgradeStatus } from '../../src/systems/crafting.js';
+import { buy, sell, shopStock, canSell } from '../../src/systems/shop.js';
+import { addXp, xpToNext, learnTalent, talentPoints } from '../../src/systems/progression.js';
+import * as quests from '../../src/systems/quests.js';
+import { serialize, deserialize, sanitizeProfile } from '../../src/systems/save.js';
+import { computeDamage } from '../../src/systems/combat.js';
+import { CLASS_ORDER } from '../../src/data/classes.js';
+
+test('perfil novo de cada classe tem arma e armadura equipadas', () => {
+  for (const c of CLASS_ORDER) {
+    const p = newProfile(c);
+    assert.ok(p.equipment.weapon, c);
+    assert.ok(p.equipment.armor, c);
+    assert.equal(inv.countItem(p, 'c_potion'), 3);
+    const s = computeStats(p);
+    assert.ok(s.maxHp > 50 && s.power > 0, c);
+  }
+});
+
+test('inventário: pilhas, limite e remoção', () => {
+  const p = newProfile('warrior');
+  assert.equal(inv.addItem(p, 'c_potion', 10).added, 6); // pilha máx 9
+  assert.equal(inv.countItem(p, 'c_potion'), 9);
+  assert.equal(inv.addItem(p, 'nao_existe').ok, false);
+  assert.equal(inv.addItem(p, 'c_potion', -1).ok, false);
+  assert.equal(inv.addItem(p, 'c_potion', 1.5).ok, false);
+  assert.ok(inv.removeById(p, 'c_potion', 9));
+  assert.equal(inv.countItem(p, 'c_potion'), 0);
+  assert.equal(inv.removeById(p, 'c_potion', 1), false);
+  // arma equipada não pode ser removida
+  assert.equal(inv.removeItem(p, p.equipment.weapon, 1), false);
+  // item-chave é único
+  inv.addItem(p, 'k_amago_vhalor'); inv.addItem(p, 'k_amago_vhalor');
+  assert.equal(inv.countItem(p, 'k_amago_vhalor'), 1);
+});
+
+test('materiais respeitam limite e custos são atômicos', () => {
+  const p = newProfile('mage');
+  assert.equal(inv.addMaterial(p, 'vibranium', 999), 50);
+  assert.equal(inv.addMaterial(p, 'ouro', 5), 0);
+  assert.equal(inv.addMaterial(p, 'wood', -3), 0);
+  p.gold = 10; p.materials.wood = 5;
+  assert.equal(inv.payCost(p, { gold: 5, wood: 6 }), false);
+  assert.equal(p.gold, 10); assert.equal(p.materials.wood, 5);
+  assert.equal(inv.payCost(p, { gold: 5, wood: 5 }), true);
+  assert.equal(p.gold, 5); assert.equal(p.materials.wood, 0);
+  assert.equal(inv.checkCost(p, { gold: -1 }).ok, false);
+});
+
+test('equipar respeita classe e slot', () => {
+  const p = newProfile('archer');
+  const r = inv.addItem(p, 'w_recruit_sword');
+  assert.equal(inv.equip(p, r.uid).ok, false);
+  const before = computeStats(p).def;
+  const t = inv.addItem(p, 't_iron_ring');
+  assert.equal(inv.equip(p, t.uid).ok, true);
+  assert.ok(computeStats(p).def > before);
+  assert.equal(inv.unequip(p, 'weapon'), false);
+});
+
+test('fabricação e melhoria validam requisitos e consomem só ao confirmar', () => {
+  const p = newProfile('warrior');
+  p.gold = 0;
+  assert.equal(recipeStatus(p, 'r_axe').ok, false);
+  assert.equal(craft(p, 'r_axe').ok, false);
+  p.gold = 100; p.materials.wood = 10;
+  const r = craft(p, 'r_axe');
+  assert.equal(r.ok, true);
+  assert.equal(p.gold, 70); assert.equal(p.materials.wood, 4);
+  assert.equal(recipeStatus(p, 'r_ember_rod').ok, false); // outra classe
+  assert.equal(recipeStatus(p, 'r_jailer_gs').locked, true); // história
+  const st = upgradeStatus(p, r.uid, 3);
+  assert.equal(st.to, 1);
+  assert.ok(st.after.atk > st.before.atk);
+  p.materials.wood = 0;
+  assert.equal(upgrade(p, r.uid, 3).ok, false);
+  p.materials.wood = 4;
+  assert.equal(upgrade(p, r.uid, 3).ok, true);
+  assert.equal(upgradeStatus(p, r.uid, 1).ok, false); // limite do ferreiro
+});
+
+test('loja: compra, limites, venda e proteção de itens', () => {
+  const p = newProfile('assassin');
+  p.gold = 30;
+  const stock = shopStock(p, 'ysolde');
+  const potion = stock.find((s) => s.entry.item === 'c_potion');
+  assert.equal(buy(p, 'ysolde', potion.index, 1).ok, true);
+  assert.equal(p.gold, 5);
+  assert.equal(buy(p, 'ysolde', potion.index, 1).ok, false);
+  const big = stock.find((s) => s.entry.item === 'c_big_potion');
+  assert.equal(big.available, false);
+  p.gold = 1000;
+  assert.equal(buy(p, 'ysolde', big.index, 1).ok, false);
+  assert.equal(canSell(p, 'ysolde', p.equipment.weapon).ok, false);
+  assert.equal(canSell(p, 'bram', p.equipment.weapon).ok, false);
+  const extra = inv.addItem(p, 't_iron_ring');
+  const g = p.gold;
+  assert.equal(sell(p, 'ysolde', extra.uid).ok, true);
+  assert.ok(p.gold > g);
+  assert.equal(sell(p, 'ysolde', extra.uid).ok, false);
+});
+
+test('experiência, níveis e talentos', () => {
+  const p = newProfile('warrior');
+  assert.equal(addXp(p, xpToNext(1)), 1);
+  assert.equal(p.level, 2);
+  assert.equal(talentPoints(p), 1);
+  assert.equal(learnTalent(p, 'w_parry').ok, false); // requisito
+  assert.equal(learnTalent(p, 'w_hp').ok, true);
+  assert.equal(learnTalent(p, 'w_hp').ok, false); // sem pontos
+  assert.ok(computeStats(p).maxHp > 150);
+  addXp(p, 1e9);
+  assert.equal(p.level, 30);
+});
+
+test('missões: estágios, recompensas únicas e auto-avanço por flag', () => {
+  const p = newProfile('mage');
+  p.flags.found_locket = true;
+  quests.startQuest(p, 'side_locket');
+  assert.equal(quests.questStage(p, 'side_locket'), 1); // já tinha o medalhão
+  const g = p.gold;
+  const ev = quests.talkTo(p, 'side_locket', 'tobb');
+  assert.equal(ev.completed, true);
+  assert.ok(p.gold > g);
+  assert.equal(inv.countItem(p, 't_fisher_locket'), 1);
+  assert.equal(quests.talkTo(p, 'side_locket', 'tobb'), null);
+  assert.equal(inv.countItem(p, 't_fisher_locket'), 1);
+  quests.startQuest(p, 'side_wood');
+  assert.equal(quests.deliver(p, 'side_wood'), null);
+  p.materials.wood = 7;
+  assert.equal(quests.deliver(p, 'side_wood').completed, true);
+  assert.equal(p.materials.wood, 1);
+  quests.startQuest(p, 'side_captain');
+  quests.notifyKill(p, 'drowned');
+  assert.equal(quests.questStage(p, 'side_captain'), 0);
+  quests.notifyKill(p, 'drowned_captain');
+  assert.equal(quests.questStage(p, 'side_captain'), 1);
+});
+
+test('save: ida e volta, corrupção detectada e sanitização', () => {
+  const p = newProfile('archer');
+  p.gold = 321; p.materials.iron = 7; p.flags.boss_grael = true;
+  const txt = serialize(p);
+  const r = deserialize(txt);
+  assert.equal(r.profile.gold, 321);
+  assert.equal(r.profile.materials.iron, 7);
+  assert.equal(r.profile.flags.boss_grael, true);
+  assert.equal(r.profile.equipment.weapon, p.equipment.weapon);
+  assert.equal(deserialize(txt.replace('321', '999')).profile, null);
+  assert.equal(deserialize('{lixo').profile, null);
+  const bad = sanitizeProfile({ classId: 'archer', level: 99, gold: -50, materials: { wood: 1e9, diamond: 'x' }, items: [{ uid: 1, id: 'xx' }, { uid: 2, id: 'c_potion', qty: 500 }, { uid: 2, id: 'c_potion' }], equipment: { weapon: 2 }, talents: { a_crit: 9 }, stations: { lua: true } });
+  assert.equal(bad.profile.level, 30);
+  assert.equal(bad.profile.gold, 0);
+  assert.equal(bad.profile.materials.wood, 999);
+  assert.equal(bad.profile.materials.diamond, 0);
+  assert.equal(bad.profile.items.find((i) => i.id === 'c_potion').qty, 9);
+  assert.ok(bad.profile.equipment.weapon);
+  assert.equal(bad.profile.stations.lua, undefined);
+  assert.equal(sanitizeProfile({ classId: 'bardo' }).profile, null);
+});
+
+test('dano: defesa reduz, mínimo 1, crítico multiplica', () => {
+  const r0 = () => 0.5;
+  const a = computeDamage({ power: 20, def: 0, rng: r0 });
+  const b = computeDamage({ power: 20, def: 60, rng: r0 });
+  assert.ok(Math.abs(b.dmg - a.dmg / 2) <= 1);
+  assert.equal(computeDamage({ power: 0, def: 999, rng: r0 }).dmg, 1);
+  const c = computeDamage({ power: 20, forceCrit: true, critDmg: 2, rng: r0 });
+  assert.ok(Math.abs(c.dmg - 2 * a.dmg) <= 1);
+});

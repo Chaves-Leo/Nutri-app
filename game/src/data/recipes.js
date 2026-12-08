@@ -1,0 +1,32 @@
+// Receitas de fabricação. Custos usam somente ouro + os quatro materiais.
+export const RECIPES = {
+  r_axe: { result: 'w_woodcutter_axe', cost: { gold: 30, wood: 6 } },
+  r_ember_rod: { result: 'w_ember_rod', cost: { gold: 30, wood: 6 } },
+  r_longbow: { result: 'w_yew_longbow', cost: { gold: 30, wood: 7 } },
+  r_thorn: { result: 'w_thorn_knives', cost: { gold: 30, wood: 5 } },
+  r_blackiron: { result: 'w_blackiron_blade', cost: { gold: 110, wood: 3, iron: 8 }, req: { level: 3 } },
+  r_tidecaller: { result: 'w_tidecaller', cost: { gold: 110, wood: 3, iron: 8 }, req: { level: 3 } },
+  r_recurve: { result: 'w_iron_recurve', cost: { gold: 110, wood: 4, iron: 7 }, req: { level: 3 } },
+  r_fangs: { result: 'w_iron_fangs', cost: { gold: 110, wood: 2, iron: 8 }, req: { level: 3 } },
+  r_jailer_gs: { result: 'w_jailer_greatsword', cost: { gold: 200, iron: 12, wood: 4 }, req: { flag: 'boss_grael' } },
+  r_jailer_grim: { result: 'w_chain_grimoire', cost: { gold: 200, iron: 12, wood: 4 }, req: { flag: 'boss_grael' } },
+  r_gullwing: { result: 'w_gullwing_bow', cost: { gold: 200, iron: 10, wood: 8 }, req: { flag: 'boss_grael' } },
+  r_kris: { result: 'w_drowned_kris', cost: { gold: 200, iron: 12, wood: 3 }, req: { flag: 'boss_grael' } },
+  r_balm: { result: 'c_resin_balm', qty: 2, cost: { wood: 3 } },
+  r_flask: { result: 'c_fire_flask', qty: 1, cost: { gold: 10, wood: 2, iron: 1 } },
+};
+
+// Custo para levar um equipamento ao nível alvo (1..5). Multiplica pelo tier do item.
+export function upgradeCost(tier, target) {
+  const m = tier + 1;
+  switch (target) {
+    case 1: return { gold: 20 * m, wood: 4 };
+    case 2: return { gold: 40 * m, wood: 4, iron: 3 };
+    case 3: return { gold: 80 * m, iron: 6, diamond: 1 };
+    case 4: return { gold: 150 * m, iron: 4, diamond: 3 };
+    case 5: return { gold: 300 * m, diamond: 4, vibranium: 2 };
+    default: return null;
+  }
+}
+export const UPGRADE_BONUS = 0.12; // +12% dos atributos base por nível
+export const MAX_UPGRADE = 5;

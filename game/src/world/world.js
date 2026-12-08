@@ -1,0 +1,341 @@
+// Mundo de uma área carregada: entidades, projéteis, áreas de dano, interativos, câmera, luz e clima.
+// Expõe a API que as entidades usam (targetsFor, addProjectile, explode, schedule, ...).
+import { AREAS, getLevel } from './areas/index.js';
+import { REGIONS } from '../data/regions.js';
+import { Camera } from './camera.js';
+import { Particles } from '../gfx/particles.js';
+import { Lighting } from '../gfx/lighting.js';
+import { bakeTiles, bakeDecor } from '../gfx/tiles.js';
+import { makeBackground, drawBackground } from '../gfx/backgrounds.js';
+import { drawText, textWidth } from '../gfx/font.js';
+import { Enemy } from '../entities/enemy.js';
+import { Boss } from '../entities/boss.js';
+import { Grael } from '../entities/bosses/grael.js';
+import { HitArea } from '../entities/projectile.js';
+import { NPC, Door, Lantern, Chest, ResourceNode, Sign, Station, KeyItem, Trigger, Pickup } from '../entities/interactables.js';
+import { bus } from '../core/events.js';
+import { overlap, randInt } from '../core/math.js';
+import { TILE, VIEW_W, VIEW_H, ACTIVE_RANGE } from '../config.js';
+
+export const BOSSES = { grael: Grael };
+
+const bakeCache = new Map();
+function baked(areaId, level, theme, area) {
+  if (!bakeCache.has(areaId)) {
+    bakeCache.set(areaId, {
+      tiles: bakeTiles(level, theme, !!area.cave),
+      decor: bakeDecor(level, theme, area.objects || []),
+      bg: makeBackground(area.region, theme, !!area.cave),
+    });
+  }
+  return bakeCache.get(areaId);
+}
+
+export class World {
+  constructor(game, areaId) {
+    this.game = game;
+    this.areaId = areaId;
+    this.area = AREAS[areaId];
+    if (!this.area) throw new Error('Área inexistente: ' + areaId);
+    this.level = getLevel(areaId);
+    this.region = REGIONS[this.area.region];
+    this.theme = this.region.theme;
+    const b = baked(areaId, this.level, this.theme, this.area);
+    this.tilesCanvas = b.tiles; this.decor = b.decor; this.bg = b.bg;
+    this.camera = new Camera();
+    this.camera.shakeEnabled = game.settings.shake;
+    this.particles = new Particles();
+    this.particles.density = game.settings.particles;
+    this.lighting = game.lighting;
+    this.player = game.player;
+    this.entities = []; this.projectiles = []; this.areas = []; this.interactables = []; this.pickups = [];
+    this.timers = []; this.bolts = []; this.texts = []; this.foes = [];
+    this.nodes = [];
+    this.depleted = game.areaState(areaId).depleted;
+    this.time = 0; this.hitstop = 0;
+    this.boss = null; this.bossLocked = false;
+    this.nearInteract = null;
+    this.transitioning = false;
+    this.ambient = this.area.cave ? 'rgba(3,5,9,0.80)' : this.theme.ambient;
+    this.rain = [];
+    if (this.theme.weather === 'rain' && !this.area.cave && !this.area.indoor) for (let i = 0; i < 70; i++) this.rain.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 280 + Math.random() * 160 });
+    this.populate();
+  }
+
+  // ------------------------------------------------------------------ montagem
+  populate() {
+    const a = this.area, p = this.game.profile, lvl = this.level;
+    for (const m of lvl.markers) {
+      const enemyId = a.legend?.[m.ch];
+      if (enemyId) {
+        if (a.safe) continue;
+        const key = m.ch === 'M' ? `elite_${a.id}_${m.tx}` : null;
+        if (key && p.flags[key]) continue;
+        this.entities.push(new Enemy(enemyId, m.tx, m.ty, { key }));
+        continue;
+      }
+      if (m.ch === 'C') this.interactables.push(new Lantern(m.tx, m.ty, a.id));
+      else if (m.ch === 'T' || m.ch === 'I') { const n = new ResourceNode(m.ch === 'T' ? 'wood' : 'iron', m.tx, m.ty, a.id); this.nodes.push(n); this.interactables.push(n); }
+      else if (m.ch === 'H') this.interactables.push(new Chest(m.tx, m.ty, a.id, a.chests?.[`${m.tx},${m.ty}`]));
+    }
+    for (const o of a.objects || []) {
+      switch (o.type) {
+        case 'npc': this.interactables.push(new NPC(o.id, o.tx, o.ty)); break;
+        case 'door': this.interactables.push(new Door(o, lvl)); break;
+        case 'sign': this.interactables.push(new Sign(o)); break;
+        case 'station': this.interactables.push(new Station(o)); break;
+        case 'keyitem': if (!p.flags[o.flag]) this.interactables.push(new KeyItem(o)); break;
+        case 'trigger': if (!p.flags[o.flag]) this.interactables.push(new Trigger(o)); break;
+        case 'boss': {
+          if (p.flags['boss_' + o.id]) break;
+          const B = BOSSES[o.id];
+          if (B) { this.boss = new B(o.tx, o.ty); this.boss.facing = -1; this.entities.push(this.boss); }
+          break;
+        }
+        default: break;
+      }
+    }
+  }
+
+  placePlayer(tx, ty, dir = 0) {
+    const pl = this.player;
+    pl.x = tx * TILE + 8 - pl.w / 2;
+    pl.y = (ty + 1) * TILE - pl.h;
+    pl.vx = 0; pl.vy = 0;
+    if (dir) pl.facing = dir;
+    pl.lastSafe = { x: pl.x, y: pl.y };
+    this.camera.snap(pl.cx, pl.cy, this.level);
+  }
+
+  respawnEnemies() {
+    this.entities = this.entities.filter((e) => !(e instanceof Enemy));
+    const a = this.area, p = this.game.profile;
+    if (a.safe) return;
+    for (const m of this.level.markers) {
+      const enemyId = a.legend?.[m.ch];
+      if (!enemyId) continue;
+      const key = m.ch === 'M' ? `elite_${a.id}_${m.tx}` : null;
+      if (key && p.flags[key]) continue;
+      this.entities.push(new Enemy(enemyId, m.tx, m.ty, { key }));
+    }
+  }
+
+  // ------------------------------------------------------------------ API das entidades
+  targetsFor(team) {
+    if (team === 'player') return this.foes;
+    return this.player.dead ? [] : [this.player];
+  }
+  addProjectile(p) { this.projectiles.push(p); return p; }
+  addArea(a) { this.areas.push(a); return a; }
+  addEntity(e) { this.entities.push(e); return e; }
+  schedule(delay, fn) { this.timers.push({ t: delay, fn }); }
+
+  nearestEnemy(from, range) {
+    let best = null, bd = range;
+    for (const e of this.foes) {
+      const d = Math.hypot(e.cx - from.cx, e.cy - from.cy);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  }
+
+  explode(x, y, r, team, hit, fx = 'arcane') {
+    this.addArea(new HitArea({ x: x - r, y: y - r, w: r * 2, h: r * 2, team, hit: { ...hit, poise: (hit?.poise || 10) + 10 }, life: 0.06 }));
+    const col = fx === 'fire' ? ['#ff7a20', '#ffd060'] : fx === 'ice' ? ['#7ad8ff', '#e8faff'] : ['#a050ff', '#f0c8ff'];
+    this.particles.burst(x, y, 22, { speed: r * 4, color: col[0], life: 0.45, size: 2, drag: 3, add: true });
+    this.particles.burst(x, y, 10, { speed: r * 2, color: col[1], life: 0.3, size: 1, add: true });
+    this.particles.spawn({ x, y, type: 'ring', size: 4, grow: r * 5, life: 0.22, color: col[1], add: true });
+    this.flashLight(x, y, r * 2.2, col[0]);
+    this.camera.shake(2);
+    bus.emit('explode', { x, y, r, fx });
+  }
+
+  lightning(x, team, hit) {
+    const top = this.camera.y - 10;
+    const gy = this.level.groundBelow(x, Math.max(0, this.player.y - 40)) ?? this.level.ph;
+    this.addArea(new HitArea({ x: x - 10, y: top, w: 20, h: gy - top, team, hit, life: 0.08 }));
+    const pts = []; let px_ = x;
+    for (let y = top; y < gy; y += 10) { pts.push([px_, y]); px_ = x + (Math.random() - 0.5) * 12; }
+    pts.push([x, gy]);
+    this.bolts.push({ pts, t: 0.2 });
+    this.particles.burst(x, gy, 14, { speed: 120, angle: -Math.PI / 2, spread: 2, color: '#e0c8ff', life: 0.35, add: true });
+    this.flashLight(x, gy - 20, 120, '#d0a0ff');
+    this.camera.shake(2);
+    bus.emit('lightning', { x, y: gy });
+  }
+
+  flashLight(x, y, r, color) { this.tempLights = this.tempLights || []; this.tempLights.push({ x, y, r, color, t: 0.15, intensity: 0.6 }); }
+
+  hitNodes(box, attack) {
+    for (const n of this.nodes) {
+      if (this.depleted.has(n.key) || n.lastAttack === attack.id || !overlap(box, n)) continue;
+      n.lastAttack = attack.id; n.hits--; n.shakeT = 0.2;
+      this.particles.burst(n.cx, n.cy, 5, { speed: 80, color: n.color, life: 0.35, g: 300, size: 2 });
+      bus.emit('nodeHit', { mat: n.mat });
+      if (n.hits <= 0) this.harvest(n);
+    }
+  }
+
+  harvest(node) {
+    if (this.depleted.has(node.key)) return;
+    this.depleted.add(node.key);
+    node.hits = 3;
+    const qty = node.mat === 'wood' ? randInt(2, 3) : randInt(1, 2);
+    for (let i = 0; i < qty; i++) this.pickups.push(new Pickup('mat', 1, node.cx, node.y + 6, node.mat));
+    bus.emit('harvest', { mat: node.mat, x: node.cx, y: node.cy });
+  }
+
+  dropLoot(x, y, gold, mats) {
+    let left = gold;
+    const coins = Math.min(8, Math.max(1, Math.ceil(gold / 8)));
+    for (let i = 0; i < coins && left > 0; i++) {
+      const v = i === coins - 1 ? left : Math.ceil(gold / coins);
+      left -= v;
+      this.pickups.push(new Pickup('gold', v, x, y));
+    }
+    for (const [m, n] of Object.entries(mats || {})) for (let i = 0; i < n; i++) this.pickups.push(new Pickup('mat', 1, x, y, m));
+  }
+
+  interact(obj, player) { if (obj && obj.canInteract(this)) obj.interact(this, player); }
+
+  addText(x, y, text, color = '#fff', big = false) {
+    if (this.texts.length > 40) this.texts.shift();
+    this.texts.push({ x, y, text: String(text), color, t: 0.8, vy: -40, big });
+  }
+
+  // ------------------------------------------------------------------ atualização
+  update(dt) {
+    this.time += dt;
+    const pl = this.player;
+    if (pl.pendingHitstop) { this.hitstop = Math.max(this.hitstop, Math.min(0.12, pl.pendingHitstop)); pl.pendingHitstop = 0; }
+    if (pl.pendingShake) { this.camera.shake(pl.pendingShake); pl.pendingShake = 0; }
+    if (this.hitstop > 0) {
+      this.hitstop -= dt;
+      this.camera.update(dt * 0.5, pl, this.level);
+      return;
+    }
+    this.foes = this.entities.filter((e) => (e instanceof Enemy || e instanceof Boss) && !e.dead && (!(e instanceof Boss) || e.active));
+    pl.update(dt, this);
+    for (const e of this.entities) {
+      if (e instanceof Enemy && !e.aggro && !e.dead && Math.abs(e.cx - pl.cx) > ACTIVE_RANGE) continue; // fora da faixa ativa
+      e.update(dt, this);
+    }
+    for (const p of this.projectiles) p.update(dt, this);
+    for (const a of this.areas) a.update(dt, this);
+    for (const i of this.interactables) i.update(dt, this);
+    for (const k of this.pickups) k.update(dt, this);
+    for (let i = this.timers.length - 1; i >= 0; i--) {
+      const t = this.timers[i];
+      t.t -= dt;
+      if (t.t <= 0) { this.timers.splice(i, 1); try { t.fn(); } catch (err) { console.error(err); } }
+    }
+    this.entities = this.entities.filter((e) => !e.remove || e === this.boss);
+    this.projectiles = this.projectiles.filter((p) => !p.remove);
+    this.areas = this.areas.filter((a) => !a.remove);
+    this.pickups = this.pickups.filter((p) => !p.remove);
+    this.interactables = this.interactables.filter((i) => !i.remove);
+    for (const b of this.bolts) b.t -= dt;
+    this.bolts = this.bolts.filter((b) => b.t > 0);
+    if (this.tempLights) { for (const l of this.tempLights) l.t -= dt; this.tempLights = this.tempLights.filter((l) => l.t > 0); }
+    for (const t of this.texts) { t.t -= dt; t.y += t.vy * dt; t.vy *= 0.92; }
+    this.texts = this.texts.filter((t) => t.t > 0);
+
+    // interação mais próxima
+    this.nearInteract = null;
+    if (pl.state === 'move' && !pl.dead) {
+      let bd = 1e9;
+      for (const i of this.interactables) {
+        if (!i.near(pl) || !i.canInteract(this)) continue;
+        const d = Math.abs(i.cx - pl.cx);
+        if (d < bd) { bd = d; this.nearInteract = i; }
+      }
+    }
+
+    // chefe: ativa ao entrar na arena
+    if (this.boss && !this.boss.active && !this.boss.dead && pl.cx > this.level.pw * 0.33) this.game.startBoss(this.boss);
+    this.bossLocked = !!(this.boss && this.boss.active && !this.boss.dead);
+
+    this.updateAmbient(dt);
+    this.particles.update(dt);
+    this.camera.update(dt, pl, this.level);
+  }
+
+  updateAmbient(dt) {
+    const cx = this.camera.x, cy = this.camera.y;
+    for (const em of this.decor.emitters) {
+      if (em.x < cx - 40 || em.x > cx + VIEW_W + 40 || em.y < cy - 40 || em.y > cy + VIEW_H + 40) continue;
+      if (Math.random() < (em.rate || 6) * dt) {
+        if (em.kind === 'fire') this.particles.spawn({ x: em.x + (Math.random() - 0.5) * 8, y: em.y, vx: (Math.random() - 0.5) * 10, vy: -30 - Math.random() * 30, life: 0.5, color: Math.random() < 0.5 ? '#ff8a2a' : '#ffd060', size: 2, add: true });
+        else this.particles.spawn({ x: em.x + (Math.random() - 0.5) * 12, y: em.y, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 40, life: 1.2, color: '#ff9a40', size: 1, add: true });
+      }
+    }
+    for (const r of this.rain) {
+      r.y += r.s * dt; r.x -= r.s * 0.18 * dt;
+      if (r.y > VIEW_H) { r.y = -8; r.x = Math.random() * (VIEW_W + 40); }
+      if (r.x < -4) r.x += VIEW_W + 8;
+    }
+    if (this.area.cave && Math.random() < 2 * dt) {
+      this.particles.spawn({ x: cx + Math.random() * VIEW_W, y: cy + Math.random() * VIEW_H, vx: (Math.random() - 0.5) * 6, vy: -4, life: 3, color: '#5ac8c0', size: 1, add: true });
+    }
+  }
+
+  // ------------------------------------------------------------------ desenho
+  render(ctx) {
+    const cam = this.camera, cx = cam.rx, cy = cam.ry, t = this.time;
+    drawBackground(ctx, this.bg, cam.x, cam.y, this.level.ph);
+    ctx.drawImage(this.decor.canvas, -cx, -cy);
+    ctx.drawImage(this.tilesCanvas, -cx, -cy);
+    for (const i of this.interactables) if (this.onScreen(i, cx, cy)) i.draw(ctx, cx, cy, t, this);
+    for (const k of this.pickups) k.draw(ctx, cx, cy, t);
+    for (const e of this.entities) if (this.onScreen(e, cx, cy, 80)) e.draw(ctx, cx, cy, t, this);
+    this.player.draw(ctx, cx, cy, t);
+    for (const p of this.projectiles) p.draw(ctx, cx, cy, t);
+    this.particles.draw(ctx, cx, cy);
+    for (const b of this.bolts) {
+      ctx.strokeStyle = `rgba(230,210,255,${Math.min(1, b.t * 8)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); b.pts.forEach(([x, y], k) => (k ? ctx.lineTo(x - cx, y - cy) : ctx.moveTo(x - cx, y - cy))); ctx.stroke();
+    }
+    // luz
+    if (this.lighting.enabled) {
+      const lights = [...this.decor.lights];
+      for (const i of this.interactables) if (i.light) lights.push(i.light);
+      for (const p of this.projectiles) if (p.kind !== 'arrow' && p.kind !== 'arrowRain' && p.kind !== 'knife' && p.kind !== 'debris' && p.kind !== 'harpoon') lights.push({ x: p.cx, y: p.cy, r: 34, color: p.kind === 'fire' ? '#ff8a30' : p.kind === 'ice' ? '#7ad8ff' : '#b070ff', intensity: 0.4 });
+      if (this.tempLights) for (const l of this.tempLights) lights.push(l);
+      lights.push({ x: this.player.cx, y: this.player.cy - 4, r: this.area.cave ? 90 : 60, color: '#ffd0a0', intensity: 0.12 });
+      this.lighting.render(ctx, this.ambient, lights, cx, cy, t);
+    }
+    if (this.rain.length) {
+      ctx.strokeStyle = 'rgba(160,190,210,0.28)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (const r of this.rain) { ctx.moveTo(Math.round(r.x), Math.round(r.y)); ctx.lineTo(Math.round(r.x - 2), Math.round(r.y + 7)); }
+      ctx.stroke();
+    }
+    for (const e of this.entities) if (e instanceof Enemy && !e.dead && e.hp < e.maxHp && this.onScreen(e, cx, cy)) this.drawEnemyBar(ctx, e, cx, cy);
+    for (const tx of this.texts) {
+      const s = tx.big ? 2 : 1;
+      ctx.globalAlpha = Math.min(1, tx.t * 3);
+      drawText(ctx, tx.text, Math.round(tx.x - cx - textWidth(tx.text, s) / 2), Math.round(tx.y - cy), tx.color, s);
+      ctx.globalAlpha = 1;
+    }
+    // indicação de interação
+    const ni = this.nearInteract;
+    if (ni && ni.prompt) {
+      const label = ni.prompt.toUpperCase();
+      const w = textWidth(label) + 18, x = Math.round(ni.cx - cx - w / 2), y = Math.round(ni.y - cy - 14);
+      ctx.fillStyle = 'rgba(10,8,14,0.8)'; ctx.fillRect(x, y, w, 9);
+      ctx.fillStyle = '#e0c070'; ctx.fillRect(x + 2, y + 2, 7, 5);
+      drawText(ctx, this.game.keyHint('interact'), x + 3, y + 2, '#1a1408', 1, null);
+      drawText(ctx, label, x + 12, y + 2, '#f0e6d0');
+    }
+  }
+
+  drawEnemyBar(ctx, e, cx, cy) {
+    const w = Math.max(14, Math.min(30, e.w + 4)), x = Math.round(e.cx - cx - w / 2), y = Math.round(e.y - cy - 6);
+    ctx.fillStyle = '#0b0910'; ctx.fillRect(x - 1, y - 1, w + 2, 4);
+    ctx.fillStyle = '#5a1a1a'; ctx.fillRect(x, y, w, 2);
+    ctx.fillStyle = e.elite ? '#ffb030' : '#e04040'; ctx.fillRect(x, y, Math.round(w * e.hp / e.maxHp), 2);
+  }
+
+  onScreen(e, cx, cy, pad = 40) {
+    return e.x + e.w > cx - pad && e.x < cx + VIEW_W + pad && e.y + e.h > cy - pad && e.y < cy + VIEW_H + pad;
+  }
+}
