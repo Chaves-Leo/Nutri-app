@@ -5,7 +5,7 @@ import { REGIONS } from '../data/regions.js';
 import { Camera } from './camera.js';
 import { Particles } from '../gfx/particles.js';
 import { Lighting } from '../gfx/lighting.js';
-import { bakeTiles, bakeDecor } from '../gfx/tiles.js';
+import { bakeTiles, bakeDecor, drawLiquids } from '../gfx/tiles.js';
 import { makeBackground, drawBackground } from '../gfx/backgrounds.js';
 import { drawText, textWidth } from '../gfx/font.js';
 import { Enemy } from '../entities/enemy.js';
@@ -25,7 +25,7 @@ function baked(areaId, level, theme, area) {
     bakeCache.set(areaId, {
       tiles: bakeTiles(level, theme, !!area.cave),
       decor: bakeDecor(level, theme, area.objects || []),
-      bg: makeBackground(area.region, theme, !!area.cave),
+      bg: makeBackground(area.region, theme, !!area.cave, { indoor: !!area.indoor }),
     });
   }
   return bakeCache.get(areaId);
@@ -266,6 +266,7 @@ export class World {
       if (em.x < cx - 40 || em.x > cx + VIEW_W + 40 || em.y < cy - 40 || em.y > cy + VIEW_H + 40) continue;
       if (Math.random() < (em.rate || 6) * dt) {
         if (em.kind === 'fire') this.particles.spawn({ x: em.x + (Math.random() - 0.5) * 8, y: em.y, vx: (Math.random() - 0.5) * 10, vy: -30 - Math.random() * 30, life: 0.5, color: Math.random() < 0.5 ? '#ff8a2a' : '#ffd060', size: 2, add: true });
+        else if (em.kind === 'smoke') this.particles.spawn({ x: em.x + (Math.random() - 0.5) * 4, y: em.y, vx: 6 + Math.random() * 6, vy: -10 - Math.random() * 8, life: 2.6, color: Math.random() < 0.5 ? 'rgba(120,130,140,0.22)' : 'rgba(90,98,108,0.25)', size: 3, grow: 3 });
         else this.particles.spawn({ x: em.x + (Math.random() - 0.5) * 12, y: em.y, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 40, life: 1.2, color: '#ff9a40', size: 1, add: true });
       }
     }
@@ -282,13 +283,14 @@ export class World {
   // ------------------------------------------------------------------ desenho
   render(ctx) {
     const cam = this.camera, cx = cam.rx, cy = cam.ry, t = this.time;
-    drawBackground(ctx, this.bg, cam.x, cam.y, this.level.ph);
+    drawBackground(ctx, this.bg, cam.x, cam.y, this.level.ph, this.time);
     ctx.drawImage(this.decor.canvas, -cx, -cy);
     ctx.drawImage(this.tilesCanvas, -cx, -cy);
     for (const i of this.interactables) if (this.onScreen(i, cx, cy)) i.draw(ctx, cx, cy, t, this);
     for (const k of this.pickups) k.draw(ctx, cx, cy, t);
     for (const e of this.entities) if (this.onScreen(e, cx, cy, 80)) e.draw(ctx, cx, cy, t, this);
     this.player.draw(ctx, cx, cy, t);
+    drawLiquids(ctx, this.tilesCanvas.liquids, this.theme, cx, cy, t, VIEW_W, VIEW_H);
     for (const p of this.projectiles) p.draw(ctx, cx, cy, t);
     this.particles.draw(ctx, cx, cy);
     for (const b of this.bolts) {
@@ -304,6 +306,16 @@ export class World {
       lights.push({ x: this.player.cx, y: this.player.cy - 4, r: this.area.cave ? 90 : 60, color: '#ffd0a0', intensity: 0.12 });
       this.lighting.render(ctx, this.ambient, lights, cx, cy, t);
     }
+    // vinheta sutil (profundidade e foco no centro)
+    if (!World.vignette) {
+      const c = document.createElement('canvas'); c.width = VIEW_W; c.height = VIEW_H;
+      const vctx = c.getContext('2d');
+      const g = vctx.createRadialGradient(VIEW_W / 2, VIEW_H * 0.55, VIEW_H * 0.35, VIEW_W / 2, VIEW_H * 0.55, VIEW_W * 0.62);
+      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,3,8,0.45)');
+      vctx.fillStyle = g; vctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      World.vignette = c;
+    }
+    ctx.drawImage(World.vignette, 0, 0);
     if (this.rain.length) {
       ctx.strokeStyle = 'rgba(160,190,210,0.28)'; ctx.lineWidth = 1; ctx.beginPath();
       for (const r of this.rain) { ctx.moveTo(Math.round(r.x), Math.round(r.y)); ctx.lineTo(Math.round(r.x - 2), Math.round(r.y + 7)); }

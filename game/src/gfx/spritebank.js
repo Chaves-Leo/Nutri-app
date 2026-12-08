@@ -1,6 +1,6 @@
 // Banco de sprites: gera (uma vez) e cacheia quadros de animação a partir de especificações de dados.
 // Para trocar por arte final, basta devolver o mesmo formato {W,H,ox,oy,anims{frames[{img,flip}]}}.
-import { makeCanvas, outline, silhouette, mirror } from './pixel.js';
+import { makeCanvas, outline, silhouette, mirror, shadeVolume } from './pixel.js';
 import { drawHumanoid, samplePose, COMMON_ANIMS } from './rig.js';
 import { drawQuad, drawFlyer, drawPlant, QUAD_ANIMS, FLY_ANIMS, PLANT_ANIMS } from './creatures.js';
 
@@ -34,6 +34,7 @@ function bake(spec) {
       const pose = samplePose(anim, i, spec.base || {}, spec.genOpt);
       const [c, ctx] = makeCanvas(W, H);
       kind.draw(ctx, spec.look, pose, ox, oy);
+      if (spec.shade !== false) shadeVolume(c, spec.shadeStrength ?? 1);
       outline(c, spec.outline || '#0b0910');
       frames.push({ img: c, flip: mirror(c), flash: null, flashFlip: null });
     }

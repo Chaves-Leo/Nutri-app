@@ -1,60 +1,186 @@
 // Gera (uma vez por área) a camada de tiles e a camada de cenário, com paleta da região.
 import { TILE } from '../config.js';
-import { T_SOLID, T_ONEWAY, T_SPIKE, T_WATER, T_LAVA } from '../world/level.js';
+import { T_EMPTY, T_SOLID, T_ONEWAY, T_SPIKE, T_WATER, T_LAVA } from '../world/level.js';
 import { makeCanvas, px, shade, mix, poly, disc, thickLine, ellipse } from './pixel.js';
 import { mulberry32, hashStr } from '../core/math.js';
+import { Raster } from './raster.js';
+import { fbm, rampPick, hash01 } from './noise.js';
+
+// Paleta derivada do tema: rampas de pedra, grama/musgo e madeira.
+function ramps(theme, cave) {
+  const g = theme.ground;
+  const f = cave ? shade(g.fill, -0.1) : g.fill;
+  return {
+    stone: [shade(f, -0.62), shade(f, -0.45), shade(f, -0.28), shade(f, -0.12), f, shade(f, 0.14), shade(f, 0.3)],
+    mortar: shade(f, -0.7),
+    grass: [shade(g.top, -0.55), shade(g.top, -0.3), g.top, shade(g.accent, 0.05), shade(g.accent, 0.3)],
+    soil: [shade(g.brick, -0.55), shade(g.brick, -0.35), shade(g.brick, -0.15)],
+    wood: [shade(theme.plankDark, -0.4), theme.plankDark, shade(theme.plank, -0.12), theme.plank, shade(theme.plank, 0.22)],
+  };
+}
 
 export function bakeTiles(level, theme, cave) {
-  const [c, ctx] = makeCanvas(level.pw, level.ph);
-  const g = theme.ground;
-  const r = mulberry32(hashStr(level.area.id));
-  const fill = cave ? shade(g.fill, -0.15) : g.fill;
-  for (let ty = 0; ty < level.h; ty++) {
-    for (let tx = 0; tx < level.w; tx++) {
-      const t = level.grid[ty * level.w + tx];
-      const x = tx * TILE, y = ty * TILE;
-      if (t === T_SOLID) {
-        const up = ty > 0 ? level.grid[(ty - 1) * level.w + tx] : T_SOLID;
-        const exposedTop = up !== T_SOLID && ty > 0;
-        const left = tx > 0 ? level.grid[ty * level.w + tx - 1] : T_SOLID;
-        const right = tx < level.w - 1 ? level.grid[ty * level.w + tx + 1] : T_SOLID;
-        const down = ty < level.h - 1 ? level.grid[(ty + 1) * level.w + tx] : T_SOLID;
-        // pedra com tijolos irregulares
-        px(ctx, x, y, TILE, TILE, fill);
-        const off = (ty % 2) * 8;
-        ctx.fillStyle = shade(g.brick, -0.25);
-        ctx.fillRect(x, y + 7, TILE, 1);
-        ctx.fillRect(x + ((off + 3) % 16), y, 1, 7);
-        ctx.fillRect(x + ((off + 11) % 16), y + 8, 1, 8);
-        for (let k = 0; k < 3; k++) px(ctx, x + r() * 15, y + r() * 15, 1, 1, r() < 0.5 ? g.brick : shade(fill, 0.08));
-        if (left !== T_SOLID) px(ctx, x, y, 1, TILE, shade(fill, 0.12));
-        if (right !== T_SOLID) px(ctx, x + TILE - 1, y, 1, TILE, g.dark);
-        if (down !== T_SOLID && ty < level.h - 1) { px(ctx, x, y + TILE - 2, TILE, 2, g.dark); if (r() < 0.4) px(ctx, x + r() * 14, y + TILE, 1, 2 + r() * 3, g.dark); }
-        if (exposedTop) {
-          px(ctx, x, y, TILE, 3, g.top);
-          px(ctx, x, y, TILE, 1, shade(g.top, 0.25));
-          px(ctx, x, y + 3, TILE, 1, shade(g.top, -0.4));
-          for (let k = 0; k < 4; k++) { const hx = x + Math.floor(r() * 16); px(ctx, hx, y + 3, 1, 1 + Math.floor(r() * 3), g.accent); }
-          if (!cave && r() < 0.5) { const gx = x + Math.floor(r() * 14); px(ctx, gx, y - 2, 1, 2, g.accent); px(ctx, gx + 2, y - 1, 1, 1, g.accent); }
+  const W = level.pw, H = level.ph;
+  const R = new Raster(W, H);
+  const P = ramps(theme, cave);
+  const seed = hashStr(level.area.id);
+  const T = (tx, ty) => (tx < 0 || tx >= level.w || ty < 0 || ty >= level.h ? (ty < 0 ? T_EMPTY : T_SOLID) : level.grid[ty * level.w + tx]);
+  const solid = (tx, ty) => T(tx, ty) === T_SOLID;
+  // profundidade (em tiles) até o ar mais próximo: dá volume aos maciços
+  const depth = new Uint8Array(level.w * level.h).fill(9);
+  const q = [];
+  for (let ty = 0; ty < level.h; ty++) for (let tx = 0; tx < level.w; tx++) {
+    if (!solid(tx, ty)) continue;
+    if (!solid(tx - 1, ty) || !solid(tx + 1, ty) || !solid(tx, ty - 1) || (ty < level.h - 1 && !solid(tx, ty + 1))) { depth[ty * level.w + tx] = 0; q.push(tx, ty); }
+  }
+  for (let i = 0; i < q.length; i += 2) {
+    const tx = q[i], ty = q[i + 1], d = depth[ty * level.w + tx];
+    for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= level.w || ny >= level.h || !solid(nx, ny)) continue;
+      const k = ny * level.w + nx;
+      if (depth[k] > d + 1) { depth[k] = d + 1; q.push(nx, ny); }
+    }
+  }
+  // distância (px) até a superfície de cima, quando ela está a no máximo 2 tiles
+  const surfAbove = (tx, ty, py) => {
+    if (ty > 0 && !solid(tx, ty - 1)) return py;
+    if (ty > 1 && solid(tx, ty - 1) && !solid(tx, ty - 2)) return py + TILE;
+    return 99;
+  };
+
+  for (let ty = 0; ty < level.h; ty++) for (let tx = 0; tx < level.w; tx++) {
+    const t = T(tx, ty);
+    const x0 = tx * TILE, y0 = ty * TILE;
+    if (t === T_SOLID) {
+      const airUp = !solid(tx, ty - 1) && ty > 0, airL = !solid(tx - 1, ty), airR = !solid(tx + 1, ty), airD = ty < level.h - 1 && !solid(tx, ty + 1);
+      const d0 = depth[ty * level.w + tx];
+      for (let py = 0; py < TILE; py++) for (let px_ = 0; px_ < TILE; px_++) {
+        const x = x0 + px_, y = y0 + py;
+        // blocos irregulares: fileiras de 8 px, larguras variáveis
+        const row = y >> 3, ry = y & 7;
+        const shift = Math.floor(hash01(row, 0, seed) * 16);
+        const bw = 10 + Math.floor(hash01(row, 1, seed) * 3) * 3;
+        const bx = Math.floor((x + shift) / bw), rx = (x + shift) % bw;
+        const n = fbm(x, y, { seed, scale: 6, oct: 2 });
+        let v = 0.62 + (hash01(bx, row, seed + 3) - 0.5) * 0.35 + (n - 0.5) * 0.5;
+        if (ry === 0 || rx === 0) v = -1; // argamassa
+        else if (ry === 1 || rx === 1) v += 0.18; // aresta iluminada
+        else if (ry === 7 || rx === bw - 1) v -= 0.22; // aresta sombreada
+        // rachaduras ocasionais
+        if (hash01(bx, row, seed + 9) < 0.12 && Math.abs(rx - bw / 2 - (ry - 4) * 0.8) < 0.6) v -= 0.35;
+        // volume: escurece com a profundidade e com a borda direita/inferior
+        v -= Math.min(4, d0) * 0.13;
+        if (airL && px_ < 2) v += 0.22;
+        if (airR && px_ > 13) v -= 0.25;
+        if (airD && py > 12) v -= 0.3;
+        let col = v < 0 ? (d0 > 2 ? P.stone[0] : P.mortar) : rampPick(P.stone, v, x, y, 0.9);
+        // faixa de terra + grama/musgo no topo exposto (borda inferior ondulada)
+        if (!cave || airUp) {
+          const sd = surfAbove(tx, ty, py);
+          if (sd < 99) {
+            const wave = 3 + Math.round(fbm(x, 0, { seed: seed + 5, scale: 5, oct: 2 }) * 4);
+            if (sd < wave) col = rampPick(P.grass, 0.95 - sd / wave * 0.8 + (n - 0.5) * 0.6, x, y);
+            else if (sd < wave + 2) col = P.grass[0];
+            else if (sd < wave + 5 && hash01(x, row, seed + 11) < 0.35) col = P.soil[1];
+          }
         }
-      } else if (t === T_ONEWAY) {
-        px(ctx, x, y, TILE, 5, theme.plankDark);
-        px(ctx, x, y, TILE, 4, theme.plank);
-        px(ctx, x, y, TILE, 1, shade(theme.plank, 0.25));
-        px(ctx, x + 7, y, 1, 4, theme.plankDark);
-        px(ctx, x + 2, y + 1, 1, 1, '#a0a0a0'); px(ctx, x + 12, y + 1, 1, 1, '#a0a0a0');
-        if (tx % 3 === 0) { px(ctx, x + 3, y + 5, 2, 5, theme.plankDark); }
-      } else if (t === T_SPIKE) {
-        for (let k = 0; k < 4; k++) poly(ctx, [[x + k * 4, y + 16], [x + k * 4 + 2, y + 6], [x + k * 4 + 4, y + 16]], k % 2 ? '#8a8a90' : '#6a6a70');
-      } else if (t === T_WATER || t === T_LAVA) {
-        const col = t === T_LAVA ? '#a02a08' : theme.water;
-        const up = ty > 0 ? level.grid[(ty - 1) * level.w + tx] : 0;
-        px(ctx, x, y, TILE, TILE, col);
-        if (up !== T_WATER && up !== T_LAVA) px(ctx, x, y, TILE, 3, shade(col, 0.15));
+        // musgo escorrendo pelas laterais
+        if ((airL && px_ < 2 || airR && px_ > 13) && hash01(tx * 3 + (airL ? 0 : 1), ty, seed) < 0.3 && py < 4 + hash01(tx, ty, seed + 4) * 12) col = P.grass[1];
+        R.set(x, y, col);
+      }
+      // tufos de grama acima da superfície e raízes/musgo pendente abaixo
+      if (airUp) {
+        for (let k = 0; k < TILE; k++) {
+          const x = x0 + k, hh = hash01(x, ty, seed + 21);
+          if (hh < 0.55) {
+            const len = 1 + Math.floor(hash01(x, ty, seed + 22) * (cave ? 2 : 4));
+            for (let j = 1; j <= len; j++) R.set(x + (j > 2 && hh < 0.2 ? 1 : 0), y0 - j, j === len ? P.grass[4] : P.grass[3]);
+          }
+          if (!cave && hh > 0.985) { R.set(x, y0 - 3, '#d8c060'); R.set(x, y0 - 2, P.grass[2]); }
+          if (!cave && hh > 0.97 && hh <= 0.985) { R.set(x, y0 - 3, '#c070b0'); R.set(x, y0 - 2, P.grass[2]); }
+        }
+      }
+      if (airD) {
+        for (let k = 0; k < TILE; k++) {
+          const x = x0 + k, hh = hash01(x, ty, seed + 31);
+          if (hh < 0.18) { const len = 2 + Math.floor(hash01(x, ty, seed + 32) * 9); for (let j = 0; j < len; j++) R.set(x + (j % 5 === 4 ? 1 : 0), y0 + TILE + j, j < len - 2 ? P.grass[1] : P.grass[2]); }
+          else if (hh < 0.24) { const len = 2 + Math.floor(hash01(x, ty, seed + 33) * 4); for (let j = 0; j < len; j++) R.set(x, y0 + TILE + j, P.stone[1]); }
+        }
+      }
+    } else if (t === T_ONEWAY) {
+      // tábuas com veios, pregos e vigas de apoio
+      const plankW = 8;
+      for (let py = 0; py < 6; py++) for (let px_ = 0; px_ < TILE; px_++) {
+        const x = x0 + px_, y = y0 + py;
+        const pi = Math.floor(x / plankW);
+        let v = 0.55 + (hash01(pi, ty, seed + 41) - 0.5) * 0.4 + Math.sin(x * 0.9 + pi * 3 + py * 0.3) * 0.08;
+        if (py === 0) v += 0.35; if (py >= 4) v -= 0.4; if (x % plankW === 0) v = 0;
+        R.set(x, y, rampPick(P.wood, v, x, y, 0.8));
+      }
+      for (const nx of [2, 10]) R.set(x0 + nx, y0 + 2, '#8a8a8a');
+      if (tx % 3 === 0) {
+        let maxD = 0;
+        for (let k = 1; k < 8; k++) { const below = T(tx, ty + k); if (below === T_SOLID || below === T_WATER || below === T_LAVA) { maxD = k; break; } }
+        const len = maxD ? maxD * TILE : 10;
+        for (let y = y0 + 6; y < y0 + 6 + len; y++) for (let k = 0; k < 4; k++) R.set(x0 + 5 + k, y, P.wood[k === 0 ? 2 : k === 3 ? 0 : 1]);
+        if (maxD) for (let k = 0; k < 10; k++) R.set(x0 + 3 + k, y0 + 7 + k, P.wood[0]); // escora diagonal
+      }
+    } else if (t === T_SPIKE) {
+      for (let k = 0; k < 4; k++) for (let py = 0; py < 10; py++) {
+        const half = (py / 10) * 2;
+        for (let px_ = -Math.floor(half); px_ <= Math.ceil(half); px_++) {
+          const x = x0 + k * 4 + 2 + px_, y = y0 + 6 + py;
+          R.set(x, y, px_ < 0 ? '#9a9aa4' : py > 7 ? '#3a3a40' : '#6a6a74');
+        }
+        R.set(x0 + k * 4 + 2, y0 + 6, '#d8d8e0');
+        R.set(x0 + k * 4 + 2, y0 + 7, '#8a2a2a');
       }
     }
   }
-  return c;
+  const canvas = R.commit();
+  // superfícies de líquido (desenhadas animadas pelo World)
+  const liquids = [];
+  for (let ty = 0; ty < level.h; ty++) for (let tx = 0; tx < level.w; tx++) {
+    const t = T(tx, ty);
+    if (t !== T_WATER && t !== T_LAVA) continue;
+    const top = T(tx, ty - 1) !== t;
+    liquids.push({ tx, ty, lava: t === T_LAVA, top });
+  }
+  canvas.liquids = liquids;
+  return canvas;
+}
+
+// Água/lava animadas: corpo translúcido, faixas de luz e espuma na superfície.
+export function drawLiquids(ctx, liquids, theme, cx, cy, time, vw, vh) {
+  const water = theme.water, top = theme.waterTop;
+  for (const L of liquids) {
+    const x = L.tx * TILE - cx, y = L.ty * TILE - cy;
+    if (x < -TILE || x > vw || y < -TILE || y > vh) continue;
+    if (L.lava) {
+      ctx.fillStyle = '#7a1a04'; ctx.fillRect(x, y, TILE, TILE);
+      for (let k = 0; k < 4; k++) {
+        const yy = y + 2 + k * 4 + Math.round(Math.sin(time * 1.5 + L.tx + k) * 1);
+        ctx.fillStyle = k % 2 ? '#d04010' : '#ff8a20';
+        ctx.fillRect(x + ((Math.floor(time * 6) + k * 5 + L.tx * 3) % 12), yy, 4, 1);
+      }
+      if (L.top) { ctx.fillStyle = '#ffd060'; ctx.fillRect(x, y + Math.round(Math.sin(time * 3 + L.tx) * 0.8), TILE, 2); }
+      continue;
+    }
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = water; ctx.fillRect(x, y, TILE, TILE);
+    ctx.globalAlpha = 1;
+    // reflexos que deslizam
+    for (let k = 0; k < 3; k++) {
+      const ph = (time * (8 + k * 5) + L.tx * 7 + k * 11) % 24;
+      if (ph < 16) { ctx.fillStyle = `rgba(140,200,200,${0.10 + (L.top ? 0.08 : 0)})`; ctx.fillRect(x + ph, y + 4 + k * 4, 3 + k, 1); }
+    }
+    if (L.top) {
+      const wv = Math.round(Math.sin(time * 2.2 + L.tx * 0.9) * 1);
+      ctx.fillStyle = top; ctx.fillRect(x, y + 1 + wv, TILE, 1);
+      ctx.fillStyle = 'rgba(210,240,235,0.55)';
+      const f = (Math.floor(time * 4) + L.tx * 5) % 16; ctx.fillRect(x + f, y + wv, 3, 1);
+    }
+  }
 }
 
 // Cenário (objetos decorativos). Retorna canvas + luzes + emissores animados.
@@ -73,43 +199,172 @@ export function bakeDecor(level, theme, objects) {
   return { canvas: c, lights, emitters };
 }
 
+// Preenche um retângulo com textura (ruído + dithering) a partir de uma rampa de tons.
+function texRect(ctx, x, y, w, h, ramp, seed, { scale = 5, bias = 0.5, amp = 0.8, grad = 0 } = {}) {
+  x = Math.round(x); y = Math.round(y);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const n = fbm(x + i, y + j, { seed, scale, oct: 2 });
+    ctx.fillStyle = rampPick(ramp, bias + (n - 0.5) * amp - (j / h) * grad, x + i, y + j, 0.9);
+    ctx.fillRect(x + i, y + j, 1, 1);
+  }
+}
+function beam(ctx, x, y, w, h, col) { px(ctx, x, y, w, h, col); px(ctx, x, y, w, 1, shade(col, 0.35)); px(ctx, x, y + h - 1, w, 1, shade(col, -0.35)); }
+function vbeam(ctx, x, y, w, h, col) { px(ctx, x, y, w, h, col); px(ctx, x, y, 1, h, shade(col, 0.35)); px(ctx, x + w - 1, y, 1, h, shade(col, -0.35)); }
+
+function litWindow(ctx, wx, wy, ww, wh, lights, opt = {}) {
+  const frame = '#1a1210', glow = ['#e07a28', '#ffa848', '#ffd890', '#fff4d0'];
+  px(ctx, wx - 2, wy - 2, ww + 4, wh + 4, frame);
+  for (let j = 0; j < wh; j++) for (let i = 0; i < ww; i++) {
+    const d = Math.hypot((i - ww / 2) / ww, (j - wh * 0.45) / wh);
+    ctx.fillStyle = rampPick(glow, 0.95 - d * 1.6, wx + i, wy + j, 1); ctx.fillRect(wx + i, wy + j, 1, 1);
+  }
+  px(ctx, wx + Math.floor(ww / 2), wy, 1, wh, frame); px(ctx, wx, wy + Math.floor(wh / 2), ww, 1, frame);
+  // cortina
+  if (opt.curtain) { px(ctx, wx, wy, 2, wh, '#7a2a24'); px(ctx, wx + ww - 2, wy, 2, wh, '#7a2a24'); }
+  // persianas e parapeito
+  px(ctx, wx - 6, wy - 2, 4, wh + 4, '#2e3a34'); px(ctx, wx + ww + 2, wy - 2, 4, wh + 4, '#2e3a34');
+  for (let k = 0; k < wh + 4; k += 2) { px(ctx, wx - 6, wy - 2 + k, 4, 1, '#3a4a42'); px(ctx, wx + ww + 2, wy - 2 + k, 4, 1, '#3a4a42'); }
+  px(ctx, wx - 3, wy + wh + 2, ww + 6, 2, '#4a3a2c');
+  if (opt.flowers) for (let k = 0; k < ww + 2; k += 2) { px(ctx, wx - 1 + k, wy + wh, 2, 2, '#2a4a2a'); if (k % 4 === 0) px(ctx, wx - 1 + k, wy + wh - 1, 1, 1, k % 8 ? '#d05060' : '#e0c050'); }
+  lights.push({ x: wx + ww / 2, y: wy + wh / 2, r: 40 + ww, color: '#ffa850', flicker: 0.04, intensity: 0.45 });
+}
+
 const DECOR = {
-  house(ctx, x, base, th, o, r, lights) {
+  // Casa em enxaimel: fundação de pedra, reboco texturizado, vigas, andar superior em balanço,
+  // telhado de telhas com cumeeira, chaminé com fumaça, janelas acesas com persianas e porta em arco.
+  house(ctx, x, base, th, o, r, lights, em) {
     const w = (o.w || 6) * TILE, h = (o.h || 4) * TILE;
-    const wall = shade(th.mid, 0.25), wallD = shade(th.mid, 0.05);
-    px(ctx, x, base - h, w, h, wallD);
-    px(ctx, x + 2, base - h, w - 4, h, wall);
-    for (let yy = base - h + 6; yy < base; yy += 6) px(ctx, x + 2, yy, w - 4, 1, wallD);
-    // telhado
-    const roof = o.roof || '#3a2a3a';
-    poly(ctx, [[x - 6, base - h], [x + w / 2, base - h - 22], [x + w + 6, base - h]], shade(roof, -0.3));
-    poly(ctx, [[x - 4, base - h], [x + w / 2, base - h - 20], [x + w + 4, base - h]], roof);
-    px(ctx, x + w * 0.7, base - h - 20, 5, 12, shade(wallD, -0.2));
-    // janelas iluminadas
-    for (let k = 0; k < Math.floor(w / 36) + 1; k++) {
-      const wx = x + 10 + k * 34, wy = base - h + 10;
-      if (wx + 10 > x + w - 4) break;
-      px(ctx, wx - 1, wy - 1, 11, 12, '#141012');
-      px(ctx, wx, wy, 9, 10, '#e8a040'); px(ctx, wx + 4, wy, 1, 10, '#141012'); px(ctx, wx, wy + 5, 9, 1, '#141012');
-      lights.push({ x: wx + 5, y: wy + 5, r: 34, color: '#ffb050', flicker: 0.05 });
+    const seed = x * 7 + base;
+    const roofC = o.roof || '#3a2a3a';
+    const roofRamp = [shade(roofC, -0.55), shade(roofC, -0.3), shade(roofC, -0.1), shade(roofC, 0.15), shade(roofC, 0.4)];
+    const plaster = ['#3c3a38', '#4a4744', '#58544e', '#686258', '#78705f'];
+    const stone = ['#1e2226', '#2a3034', '#363e42', '#444c50', '#56605e'];
+    const wood = '#2a1c14';
+    const found = 10, jetty = 3, upper = Math.round(h * 0.5);
+    // fundação
+    texRect(ctx, x, base - found, w, found, stone, seed, { scale: 3, bias: 0.55 });
+    for (let k = 0; k < w; k += 9) px(ctx, x + k + ((k / 9) % 2) * 4, base - found, 1, found, stone[0]);
+    px(ctx, x, base - Math.round(found / 2), w, 1, stone[0]); px(ctx, x, base - found, w, 1, stone[4]);
+    // térreo
+    texRect(ctx, x + 1, base - h, w - 2, h - found, plaster, seed + 1, { scale: 4, bias: 0.6, grad: 0.3 });
+    // andar superior em balanço
+    texRect(ctx, x - jetty, base - h - upper, w + jetty * 2, upper, plaster, seed + 2, { scale: 4, bias: 0.62, grad: 0.25 });
+    px(ctx, x - jetty, base - h, w + jetty * 2, 3, wood); px(ctx, x - jetty, base - h + 3, w + jetty * 2, 2, 'rgba(0,0,0,0.35)');
+    for (let k = 0; k < w + jetty * 2; k += 8) px(ctx, x - jetty + k, base - h + 3, 2, 2, shade(wood, 0.2)); // pontas de viga
+    // estrutura de vigas
+    const bays = Math.max(2, Math.round(w / 22));
+    const bw = (w + jetty * 2) / bays;
+    for (let k = 0; k <= bays; k++) {
+      const vx = Math.round(x - jetty + k * bw - (k === bays ? 3 : 0));
+      vbeam(ctx, vx, base - h - upper, 3, upper, wood);
+      if (k < bays) {
+        const x0 = vx + 3, x1 = Math.round(x - jetty + (k + 1) * bw) - (k + 1 === bays ? 3 : 0);
+        const midY = base - h - Math.round(upper * 0.45);
+        beam(ctx, x0, midY, x1 - x0, 2, wood);
+        if ((k + seed) % 2 === 0) { thickLine(ctx, x0, base - h - 1, x1 - 1, midY + 2, 2, wood); }
+        else { thickLine(ctx, x0, midY, x1 - 1, base - h - upper + 1, 2, wood); }
+      }
     }
-    px(ctx, x + w - 22, base - 22, 12, 22, '#2a1a12'); px(ctx, x + w - 13, base - 12, 2, 2, '#c0a040');
+    beam(ctx, x - jetty, base - h - upper, w + jetty * 2, 3, wood);
+    const gb = Math.max(2, Math.round(w / 26));
+    for (let k = 0; k <= gb; k++) vbeam(ctx, Math.round(x + 1 + k * ((w - 5) / gb)), base - h, 3, h - found, wood);
+    // telhado de telhas
+    const rh = Math.round((w + 12) * 0.48), peak = x + w / 2, top = base - h - upper - rh;
+    for (let yy = 0; yy < rh; yy++) {
+      const half = (w / 2 + jetty + 6) * ((yy + 1) / rh);
+      const y = top + yy, row = Math.floor(yy / 4);
+      const x0 = Math.round(peak - half), x1 = Math.round(peak + half);
+      for (let xx = x0; xx < x1; xx++) {
+        const tileEdge = yy % 4 === 3 || ((xx + (row % 2) * 3) % 6 === 0);
+        const lightSide = (xx - x0) / Math.max(1, x1 - x0);
+        const n = fbm(xx, y, { seed: seed + 5, scale: 3, oct: 2 });
+        let v = 0.75 - lightSide * 0.45 + (n - 0.5) * 0.4;
+        if (tileEdge) v -= 0.45;
+        ctx.fillStyle = rampPick(roofRamp, v, xx, y, 0.8); ctx.fillRect(xx, y, 1, 1);
+      }
+      px(ctx, x0, y, 1, 1, roofRamp[4]); px(ctx, x1 - 1, y, 1, 1, roofRamp[0]);
+    }
+    px(ctx, Math.round(peak - 2), top - 1, 4, 2, roofRamp[0]);
+    px(ctx, x - jetty - 7, base - h - upper, w + jetty * 2 + 14, 2, roofRamp[0]);
+    // musgo no telhado
+    for (let k = 0; k < w * 0.4; k++) { const mx = peak + (r() - 0.5) * w, my = top + rh * (0.4 + r() * 0.55); if (Math.abs(mx - peak) < (w / 2) * ((my - top) / rh)) px(ctx, mx, my, 2, 1, '#2e4a36'); }
+    // chaminé
+    const chx = Math.round(x + w * 0.72), chy = top + Math.round(rh * 0.35);
+    texRect(ctx, chx, chy - 16, 8, 22, stone, seed + 9, { scale: 2, bias: 0.5 });
+    px(ctx, chx - 1, chy - 18, 10, 3, stone[1]); px(ctx, chx - 1, chy - 18, 10, 1, stone[4]);
+    em.push({ kind: 'smoke', x: chx + 4, y: chy - 20, rate: 2 });
+    // janelas
+    const nW = Math.max(1, Math.floor(w / 34));
+    for (let k = 0; k < nW; k++) {
+      const wx = Math.round(x + (k + 0.5) * (w / nW) - 5);
+      litWindow(ctx, wx, base - h - upper + 6, 10, 11, lights, { curtain: (k + seed) % 3 === 0, flowers: (k + seed) % 2 === 0 });
+    }
+    // janelas do térreo
+    for (let k = 0; k < Math.max(1, Math.floor((w - 30) / 36)); k++) litWindow(ctx, Math.round(x + 10 + k * 36), base - h + 10, 10, 10, lights, { flowers: (k + seed) % 2 === 1 });
+    // porta em arco com dobradiças e lanterna
+    const dx = Math.round(x + w - 22), dh = Math.min(26, h - found - 2);
+    px(ctx, dx - 2, base - found - dh + 2, 16, dh + found - 2, stone[1]);
+    ellipse(ctx, dx + 6, base - found - dh + 6, 8, 6, stone[1]);
+    for (let k = 0; k < 12; k += 3) px(ctx, dx + k, base - found - dh + 4, 3, dh + found - 4, k % 6 ? '#3a2618' : '#4a301e');
+    ellipse(ctx, dx + 6, base - found - dh + 6, 6, 4, '#4a301e');
+    px(ctx, dx, base - found - dh + 10, 12, 1, '#1a1a1e'); px(ctx, dx, base - 8, 12, 1, '#1a1a1e');
+    px(ctx, dx + 9, base - found - 6, 2, 2, '#c8a040');
+    px(ctx, dx - 4, base - 2, 20, 2, stone[3]);
+    if (!o.noLamp) {
+      px(ctx, dx - 7, base - found - dh, 4, 1, '#1a1416'); px(ctx, dx - 7, base - found - dh, 1, 4, '#1a1416');
+      px(ctx, dx - 9, base - found - dh + 3, 5, 6, '#1a1416'); px(ctx, dx - 8, base - found - dh + 4, 3, 4, '#ffd27a');
+      lights.push({ x: dx - 6, y: base - found - dh + 6, r: 46, color: '#ffb060', flicker: 0.08, intensity: 0.5 });
+    }
+    // placa pendurada
+    if (o.sign) {
+      px(ctx, x - jetty - 12, base - h + 4, 12, 2, wood);
+      px(ctx, x - jetty - 12, base - h + 8, 12, 9, '#5a3a22'); px(ctx, x - jetty - 11, base - h + 9, 10, 7, '#6e4a2c');
+      px(ctx, x - jetty - 8, base - h + 11, 4, 3, o.sign);
+    }
   },
   stall(ctx, x, base, th, o, r, lights) {
-    px(ctx, x, base - 30, 2, 30, '#3a2a1a'); px(ctx, x + 30, base - 30, 2, 30, '#3a2a1a');
-    for (let k = 0; k < 6; k++) px(ctx, x - 2 + k * 6, base - 34, 6, 6, k % 2 ? '#8a2a2a' : '#d8c8a0');
-    px(ctx, x, base - 12, 32, 3, '#5a3a22'); px(ctx, x + 2, base - 9, 28, 9, '#3a2616');
-    px(ctx, x + 4, base - 16, 4, 4, '#c03040'); px(ctx, x + 10, base - 15, 3, 3, '#40a0c0'); px(ctx, x + 22, base - 16, 5, 4, '#a07040');
-    lights.push({ x: x + 16, y: base - 26, r: 36, color: '#ffb060', flicker: 0.05 });
+    const wood = ['#2a1a10', '#3e2818', '#543820'];
+    vbeam(ctx, x, base - 34, 3, 34, wood[1]); vbeam(ctx, x + 32, base - 34, 3, 34, wood[1]);
+    // toldo listrado ondulado
+    for (let k = 0; k < 8; k++) {
+      const col = k % 2 ? '#7a2226' : '#c8b890', colD = k % 2 ? '#5a161a' : '#9a8a68';
+      px(ctx, x - 3 + k * 5, base - 40, 5, 7, col); px(ctx, x - 3 + k * 5, base - 34, 5, 1, colD);
+      ellipse(ctx, x - 1 + k * 5, base - 33, 2, 2, col);
+    }
+    px(ctx, x - 4, base - 41, 42, 1, '#2a1a10');
+    // balcão
+    px(ctx, x - 1, base - 14, 38, 3, wood[2]); px(ctx, x - 1, base - 14, 38, 1, '#7a5634');
+    texRect(ctx, x + 1, base - 11, 34, 11, ['#24160c', '#301e10', '#3e2816', '#4a301a'], x, { scale: 2 });
+    // mercadorias: frascos, maçãs, sacos
+    const goods = [['#c03040', 3, 5], ['#40a0c0', 3, 4], ['#d0a030', 2, 3], ['#6ac060', 3, 4], ['#a070d0', 2, 5]];
+    goods.forEach(([c, w, h], k) => { px(ctx, x + 3 + k * 6, base - 14 - h, w, h, c); px(ctx, x + 3 + k * 6, base - 14 - h, 1, 1, '#ffffff'); px(ctx, x + 3 + k * 6 + Math.floor(w / 2), base - 15 - h, 1, 1, '#c8c0b0'); });
+    ellipse(ctx, x + 40, base - 5, 5, 5, '#6a5236'); ellipse(ctx, x + 40, base - 7, 4, 3, '#7e6444');
+    // lanterna pendurada
+    px(ctx, x + 17, base - 32, 1, 4, '#1a1416'); px(ctx, x + 15, base - 28, 5, 5, '#1a1416'); px(ctx, x + 16, base - 27, 3, 3, '#ffd27a');
+    lights.push({ x: x + 17, y: base - 26, r: 48, color: '#ffb060', flicker: 0.06, intensity: 0.5 });
   },
   forge(ctx, x, base, th, o, r, lights, em) {
-    px(ctx, x, base - 30, 26, 30, '#3a3434'); px(ctx, x + 2, base - 28, 22, 26, '#4a4444');
-    px(ctx, x + 6, base - 34, 10, 6, '#3a3434'); px(ctx, x + 8, base - 50, 6, 18, '#2e2a2a');
-    px(ctx, x + 6, base - 14, 14, 10, '#1a0a06'); px(ctx, x + 7, base - 12, 12, 8, '#ff7a20'); px(ctx, x + 9, base - 10, 8, 5, '#ffd060');
-    // bigorna
-    px(ctx, x + 30, base - 10, 14, 4, '#3a3a44'); px(ctx, x + 34, base - 6, 6, 6, '#2a2a30'); px(ctx, x + 28, base - 10, 4, 2, '#3a3a44');
-    lights.push({ x: x + 13, y: base - 9, r: 60, color: '#ff8030', flicker: 0.25 });
-    em.push({ kind: 'embers', x: x + 11, y: base - 50, rate: 3 });
+    const stone = ['#1e1c1e', '#2a2628', '#3a3436', '#4a4446', '#5e5658'];
+    texRect(ctx, x, base - 32, 28, 32, stone, x + 3, { scale: 3, bias: 0.55 });
+    for (let j = 0; j < 32; j += 6) for (let k = (j / 6) % 2 * 4; k < 28; k += 8) px(ctx, x + k, base - 32 + j, 1, 6, stone[0]);
+    for (let j = 0; j < 32; j += 6) px(ctx, x, base - 32 + j, 28, 1, stone[0]);
+    // chaminé
+    texRect(ctx, x + 8, base - 58, 10, 28, stone, x + 4, { scale: 2, bias: 0.45 });
+    px(ctx, x + 6, base - 60, 14, 3, stone[2]); px(ctx, x + 6, base - 60, 14, 1, stone[4]);
+    // boca da forja com brasas
+    ellipse(ctx, x + 14, base - 12, 9, 8, '#140604');
+    for (let j = 0; j < 9; j++) for (let i = -7; i <= 7; i++) {
+      if (i * i / 49 + (j - 4) * (j - 4) / 25 > 1) continue;
+      ctx.fillStyle = rampPick(['#6a1404', '#c03a08', '#ff7a1a', '#ffc040', '#fff0a0'], 0.9 - Math.hypot(i / 7, (j - 5) / 5) * 0.8, x + 14 + i, base - 16 + j); ctx.fillRect(x + 14 + i, base - 16 + j, 1, 1);
+    }
+    // fole, bigorna e ferramentas
+    poly(ctx, [[x - 14, base - 18], [x - 2, base - 14], [x - 2, base - 8], [x - 14, base - 4]], '#4a3220'); px(ctx, x - 14, base - 18, 2, 14, '#2a1a10');
+    px(ctx, x + 32, base - 12, 16, 4, '#3a3a44'); px(ctx, x + 32, base - 12, 16, 1, '#7a7a88'); px(ctx, x + 28, base - 11, 5, 2, '#3a3a44');
+    px(ctx, x + 36, base - 8, 8, 3, '#2a2a30'); px(ctx, x + 34, base - 5, 12, 5, '#4a3220');
+    thickLine(ctx, x + 50, base - 22, x + 50, base - 2, 1, '#3a2a1a'); px(ctx, x + 48, base - 24, 5, 3, '#6a6a74');
+    lights.push({ x: x + 14, y: base - 12, r: 80, color: '#ff8030', flicker: 0.25, intensity: 0.6 });
+    em.push({ kind: 'embers', x: x + 13, y: base - 60, rate: 4 });
+    em.push({ kind: 'smoke', x: x + 13, y: base - 62, rate: 2 });
   },
   fire(ctx, x, base, th, o, r, lights, em) {
     thickLine(ctx, x + 2, base - 1, x + 14, base - 4, 2, '#4a2a16'); thickLine(ctx, x + 2, base - 4, x + 14, base - 1, 2, '#5a3a1e');
@@ -118,13 +373,39 @@ const DECOR = {
     em.push({ kind: 'fire', x: x + 8, y: base - 4, rate: 25 });
   },
   lamp(ctx, x, base, th, o, r, lights) {
-    px(ctx, x + 7, base - 34, 2, 34, '#2a2224'); px(ctx, x + 4, base - 34, 9, 2, '#2a2224');
-    px(ctx, x + 3, base - 32, 5, 7, '#1a1416'); px(ctx, x + 4, base - 31, 3, 5, '#ffcf70');
-    lights.push({ x: x + 6, y: base - 28, r: 54, color: th.light || '#ffb060', flicker: 0.08 });
+    // poste de ferro fundido com lanterna de vidro
+    const iron = '#1c1a1e', ironL = '#3a3640';
+    px(ctx, x + 5, base - 3, 6, 3, iron); px(ctx, x + 4, base - 1, 8, 1, ironL);
+    px(ctx, x + 7, base - 40, 2, 38, iron); px(ctx, x + 7, base - 40, 1, 38, ironL);
+    px(ctx, x + 6, base - 20, 4, 2, ironL);
+    px(ctx, x + 4, base - 42, 8, 2, iron);
+    // lanterna
+    px(ctx, x + 3, base - 52, 10, 2, iron); px(ctx, x + 5, base - 54, 6, 2, iron); px(ctx, x + 7, base - 56, 2, 2, ironL);
+    px(ctx, x + 3, base - 50, 10, 8, iron);
+    px(ctx, x + 4, base - 49, 8, 6, '#ffb24a'); px(ctx, x + 5, base - 48, 6, 4, '#ffd88a'); px(ctx, x + 7, base - 47, 2, 2, '#fff6d8');
+    px(ctx, x + 7, base - 50, 2, 8, iron);
+    lights.push({ x: x + 8, y: base - 46, r: 64, color: th.light || '#ffb060', flicker: 0.06, intensity: 0.55 });
   },
   post(ctx, x, base, th) { px(ctx, x + 5, base - 22, 6, 40, shade(th.plankDark, -0.2)); px(ctx, x + 6, base - 22, 2, 40, th.plankDark); px(ctx, x + 4, base - 24, 8, 3, th.plank); },
-  crate(ctx, x, base) { px(ctx, x + 1, base - 14, 14, 14, '#4a3320'); px(ctx, x + 2, base - 13, 12, 12, '#6a4a2c'); thickLine(ctx, x + 3, base - 12, x + 12, base - 3, 1, '#4a3320'); thickLine(ctx, x + 12, base - 12, x + 3, base - 3, 1, '#4a3320'); },
-  barrel(ctx, x, base) { ellipse(ctx, x + 8, base - 8, 6, 8, '#4a3020'); ellipse(ctx, x + 8, base - 8, 5, 7, '#6a4428'); px(ctx, x + 2, base - 11, 12, 1, '#3a3a3a'); px(ctx, x + 2, base - 5, 12, 1, '#3a3a3a'); },
+  crate(ctx, x, base) {
+    const c = ['#2a1c10', '#3e2a18', '#52381f', '#684a2a', '#7e5c36'];
+    texRect(ctx, x + 1, base - 14, 14, 14, c, x * 3 + base, { scale: 2, bias: 0.6, amp: 0.5 });
+    px(ctx, x + 1, base - 14, 14, 2, c[3]); px(ctx, x + 1, base - 2, 14, 2, c[1]); px(ctx, x + 1, base - 14, 2, 14, c[3]); px(ctx, x + 13, base - 14, 2, 14, c[1]);
+    thickLine(ctx, x + 3, base - 12, x + 12, base - 3, 1, c[1]);
+    px(ctx, x + 2, base - 13, 1, 1, '#8a8a8a'); px(ctx, x + 13, base - 13, 1, 1, '#8a8a8a'); px(ctx, x + 2, base - 2, 1, 1, '#8a8a8a'); px(ctx, x + 13, base - 2, 1, 1, '#8a8a8a');
+  },
+  barrel(ctx, x, base) {
+    const c = ['#2a180c', '#3e2614', '#56361c', '#6e4826', '#8a5e34'];
+    for (let j = 0; j < 16; j++) {
+      const bulge = Math.round(Math.sin((j / 15) * Math.PI) * 2);
+      for (let i = -5 - bulge; i <= 5 + bulge; i++) {
+        const v = 0.75 - (i + 5 + bulge) / (10 + bulge * 2) * 0.6 + ((i + 20) % 3 === 0 ? -0.25 : 0);
+        ctx.fillStyle = rampPick(c, v, x + 8 + i, base - 16 + j, 0.9); ctx.fillRect(x + 8 + i, base - 16 + j, 1, 1);
+      }
+    }
+    for (const yy of [3, 12]) { px(ctx, x + 2, base - 16 + yy, 12, 1, '#3a3a40'); px(ctx, x + 3, base - 16 + yy, 3, 1, '#6a6a72'); }
+    ellipse(ctx, x + 8, base - 16, 5, 1, c[1]);
+  },
   mast(ctx, x, base, th) {
     px(ctx, x + 6, base - 120, 4, 120, '#2a2018'); px(ctx, x - 20, base - 100, 48, 3, '#2a2018');
     poly(ctx, [[x - 16, base - 97], [x + 24, base - 97], [x + 18, base - 60], [x + 6, base - 66], [x - 10, base - 58]], 'rgba(150,150,130,0.55)');
@@ -148,16 +429,48 @@ const DECOR = {
     poly(ctx, [[x + 2, y], [x + 8, y], [x + 7, y + 14]], shade(th.ground.fill, 0.1));
   },
   train(ctx, x, base) {
+    // locomotiva a vapor + vagão, com rebites, caldeira sombreada e trilhos
     const y = base;
-    px(ctx, x, y - 6, 150, 4, '#1a1412');
-    px(ctx, x + 8, y - 40, 100, 30, '#2a2c30'); px(ctx, x + 8, y - 40, 100, 4, '#4a4c52');
-    for (let k = 0; k < 5; k++) px(ctx, x + 14 + k * 20, y - 38, 2, 26, '#8a6a30');
-    px(ctx, x + 108, y - 56, 34, 46, '#24262a'); px(ctx, x + 112, y - 52, 12, 12, '#141618'); px(ctx, x + 126, y - 52, 12, 12, '#141618');
-    px(ctx, x + 104, y - 60, 42, 6, '#3a3c42');
-    px(ctx, x + 20, y - 58, 10, 18, '#1a1a1e'); px(ctx, x + 17, y - 62, 16, 5, '#3a3c42');
-    for (let k = 0; k < 5; k++) { ellipse(ctx, x + 22 + k * 26, y - 9, 9, 9, '#141416'); ellipse(ctx, x + 22 + k * 26, y - 9, 6, 6, '#3a3a3e'); px(ctx, x + 21 + k * 26, y - 10, 2, 2, '#8a6a30'); }
+    const iron = ['#121418', '#1c2026', '#272c34', '#353c46', '#4a525e', '#66707c'];
+    const brass = ['#5a3e14', '#8a6420', '#c09030', '#f0c860'];
+    // trilhos e dormentes
+    for (let k = 0; k < 160; k += 7) px(ctx, x + k, y - 3, 5, 3, '#2a1c12');
+    px(ctx, x, y - 5, 160, 2, '#4a4a52'); px(ctx, x, y - 5, 160, 1, '#7a7a84');
+    // vagão
+    texRect(ctx, x + 4, y - 44, 70, 30, ['#20120e', '#2e1a12', '#3e2418', '#4e2e1e'], x + 1, { scale: 3, bias: 0.55, grad: 0.4 });
+    for (let k = 0; k < 70; k += 7) px(ctx, x + 4 + k, y - 44, 1, 30, '#1a0e0a');
+    px(ctx, x + 2, y - 46, 74, 3, iron[3]); px(ctx, x + 2, y - 46, 74, 1, iron[5]);
+    for (let k = 0; k < 3; k++) { px(ctx, x + 12 + k * 20, y - 38, 10, 9, '#0e0a0a'); px(ctx, x + 13 + k * 20, y - 37, 8, 7, k === 1 ? '#3a2a1a' : '#161212'); }
+    px(ctx, x + 2, y - 15, 74, 2, iron[2]);
+    // caldeira cilíndrica
+    for (let j = 0; j < 24; j++) {
+      const v = 0.85 - Math.abs(j - 7) / 16;
+      for (let i = 0; i < 58; i++) { ctx.fillStyle = rampPick(iron, v + (i % 14 === 0 ? -0.3 : 0), x + 84 + i, y - 40 + j); ctx.fillRect(x + 84 + i, y - 40 + j, 1, 1); }
+    }
+    for (let k = 0; k < 58; k += 14) for (let j = 2; j < 22; j += 4) px(ctx, x + 85 + k, y - 40 + j, 1, 1, iron[5]);
+    px(ctx, x + 84, y - 30, 58, 2, brass[1]); px(ctx, x + 84, y - 30, 58, 1, brass[3]);
+    // cabine
+    texRect(ctx, x + 132, y - 62, 26, 46, iron.slice(0, 4), x + 2, { scale: 3, bias: 0.6, grad: 0.3 });
+    px(ctx, x + 129, y - 64, 32, 3, iron[4]); px(ctx, x + 129, y - 64, 32, 1, iron[5]);
+    px(ctx, x + 137, y - 56, 14, 12, iron[0]); px(ctx, x + 138, y - 55, 12, 10, '#2a1e14');
+    // chaminé e domo
+    px(ctx, x + 92, y - 62, 10, 24, iron[2]); px(ctx, x + 92, y - 62, 2, 24, iron[4]);
+    px(ctx, x + 88, y - 66, 18, 5, iron[3]); px(ctx, x + 88, y - 66, 18, 1, iron[5]);
+    ellipse(ctx, x + 118, y - 41, 6, 5, brass[1]); ellipse(ctx, x + 117, y - 42, 4, 3, brass[2]); px(ctx, x + 116, y - 44, 2, 1, brass[3]);
+    // farol frontal e grade
+    px(ctx, x + 142, y - 34, 6, 6, iron[0]); px(ctx, x + 143, y - 33, 4, 4, '#3a3a2a');
+    poly(ctx, [[x + 142, y - 16], [x + 160, y - 6], [x + 142, y - 6]], iron[1]);
+    // rodas raiadas
+    for (let k = 0; k < 6; k++) {
+      const wx = x + 14 + k * (k < 3 ? 22 : 26) + (k >= 3 ? 30 : 0), r = k >= 3 ? 9 : 7;
+      ellipse(ctx, wx, y - 11, r, r, iron[0]); ellipse(ctx, wx, y - 11, r - 1, r - 1, iron[2]); ellipse(ctx, wx, y - 11, r - 3, r - 3, iron[1]);
+      for (let a = 0; a < 6; a++) thickLine(ctx, wx, y - 11, wx + Math.cos(a) * (r - 2), y - 11 + Math.sin(a) * (r - 2), 1, iron[3]);
+      px(ctx, wx - 1, y - 12, 2, 2, brass[2]);
+    }
+    thickLine(ctx, x + 114, y - 11, x + 166 - 14, y - 11, 2, iron[4]); // biela
     // soquete do Âmago (a luz é desenhada em tempo real pela estação)
     ellipse(ctx, x + 60, y - 25, 8, 8, '#141416'); ellipse(ctx, x + 60, y - 25, 5, 5, '#2a1a1a');
   },
+
   rock(ctx, x, base, th) { ellipse(ctx, x + 8, base - 5, 9, 6, shade(th.ground.fill, -0.2)); ellipse(ctx, x + 7, base - 6, 7, 4, th.ground.fill); },
 };

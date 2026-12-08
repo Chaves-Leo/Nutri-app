@@ -9,6 +9,7 @@ import { ITEMS, MATERIALS } from './data/items.js';
 import { CLASSES } from './data/classes.js';
 import { Player } from './entities/player.js';
 import { Lighting } from './gfx/lighting.js';
+import { makeBackground, drawBackground } from './gfx/backgrounds.js';
 import { input } from './core/input.js';
 import { audio } from './core/audio.js';
 import { music } from './core/music.js';
@@ -475,14 +476,12 @@ export class Game {
 
   renderTitleBg(ctx) {
     const t = this.time;
+    if (!this.titleBg) this.titleBg = makeBackground('vhalor', REGIONS.vhalor.theme, false);
+    drawBackground(ctx, this.titleBg, t * 14, 0, VIEW_H, t);
+    // escurece para dar contraste ao menu
     const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    g.addColorStop(0, '#07060a'); g.addColorStop(0.6, '#1a0e10'); g.addColorStop(1, '#3a1410');
+    g.addColorStop(0, 'rgba(4,3,8,0.55)'); g.addColorStop(0.5, 'rgba(4,3,8,0.25)'); g.addColorStop(1, 'rgba(10,4,4,0.7)');
     ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    // trono em ruínas e brasas
-    ctx.fillStyle = '#0b0809';
-    ctx.fillRect(200, 150, 80, 120); ctx.fillRect(186, 110, 108, 50); ctx.fillRect(214, 60, 52, 60);
-    ctx.fillRect(160, 230, 160, 40);
-    ctx.fillStyle = '#2a0e0c'; ctx.fillRect(236, 78, 8, 8);
     for (let i = 0; i < 40; i++) {
       const x = (i * 97 + t * (10 + (i % 5) * 6)) % VIEW_W;
       const y = VIEW_H - ((t * (14 + (i % 7) * 5) + i * 37) % (VIEW_H + 20));

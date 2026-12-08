@@ -46,15 +46,21 @@ export function titleScreen(ui) {
 }
 
 // ====================================================================== Classe
-function spriteThumb(classId, scale = 3) {
+function spriteThumb(classId) {
   const c = h('canvas', { class: 'thumb' });
   try {
     const sp = getSprite(classSpriteSpec(classId));
     const fr = sp.anims.idle.frames[0].img;
-    c.width = sp.W * scale; c.height = sp.H * scale;
+    // recorta a área opaca do quadro e amplia por um fator inteiro (pixels nítidos)
+    const d = fr.getContext('2d').getImageData(0, 0, fr.width, fr.height).data;
+    let x0 = fr.width, y0 = fr.height, x1 = 0, y1 = 0;
+    for (let y = 0; y < fr.height; y++) for (let x = 0; x < fr.width; x++) if (d[(y * fr.width + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const pad = 2, w = x1 - x0 + 1 + pad * 2, hh = y1 - y0 + 1 + pad * 2;
+    const scale = Math.max(2, Math.floor(104 / hh));
+    c.width = w * scale; c.height = hh * scale;
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(fr, 0, 0, sp.W * scale, sp.H * scale);
+    ctx.drawImage(fr, x0 - pad, y0 - pad, w, hh, 0, 0, w * scale, hh * scale);
   } catch { /* sem prévia */ }
   return c;
 }

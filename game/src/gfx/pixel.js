@@ -72,6 +72,42 @@ export function outline(canvas, color = '#0b0910') {
   ctx.putImageData(img, 0, 0);
 }
 
+// Volume automático: luz do alto/esquerda (brilho de aro azulado), sombra embaixo/direita
+// e um leve gradiente vertical. Aplicado antes do contorno.
+export function shadeVolume(canvas, strength = 1) {
+  const ctx = canvas.getContext('2d');
+  const { width: w, height: h } = canvas;
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const op = new Uint8Array(w * h);
+  let minY = h, maxY = 0;
+  for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 40) { op[i] = 1; const y = (i / w) | 0; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  if (maxY <= minY) return;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : op[y * w + x]);
+  const out = new Uint8ClampedArray(d);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!op[i]) continue;
+    const k = i * 4;
+    let r = d[k], g = d[k + 1], b = d[k + 2];
+    const lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
+    let m = 1;
+    const up = !at(x, y - 1), left = !at(x - 1, y), down = !at(x, y + 1), right = !at(x + 1, y);
+    const down2 = !at(x, y + 2), right2 = !at(x + 2, y);
+    if (up || left) {
+      // brilho de aro (puxa para um branco frio), mais forte em superfícies claras (metal)
+      const a = (up && left ? 0.32 : 0.22) * strength * (0.6 + lum * 0.6);
+      r += (225 - r) * a; g += (235 - g) * a; b += (255 - b) * a;
+    } else if (down || right) m -= 0.28 * strength;
+    else if (down2 || right2) m -= 0.12 * strength;
+    const vy = (y - minY) / (maxY - minY);
+    m -= Math.max(0, vy - 0.55) * 0.25 * strength;
+    out[k] = r * m; out[k + 1] = g * m; out[k + 2] = b * m;
+  }
+  d.set(out);
+  ctx.putImageData(img, 0, 0);
+}
+
 export function silhouette(canvas, color = '#ffffff') {
   const [c, ctx] = makeCanvas(canvas.width, canvas.height);
   ctx.drawImage(canvas, 0, 0);
