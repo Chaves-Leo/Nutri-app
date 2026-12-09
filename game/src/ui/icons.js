@@ -99,3 +99,33 @@ export function skillIcon(icon) {
     (SKILL_DRAW[icon] || ((cc) => disc(cc, 8, 8, 4, '#c8c2b4')))(c);
   });
 }
+
+// Ícones de atributos (painel do personagem).
+const STAT_DRAW = {
+  maxHp: (c) => { disc(c, 5, 6, 3.2, '#d83a3a'); disc(c, 11, 6, 3.2, '#d83a3a'); poly(c, [[2, 7], [14, 7], [8, 14]], '#d83a3a'); px(c, 4, 4, 2, 2, '#ff9a8a'); },
+  atk: (c) => { thickLine(c, 3, 13, 12, 4, 2, '#d8dce4'); px(c, 2, 10, 5, 2, '#c8a040'); px(c, 2, 12, 2, 2, '#6a4020'); px(c, 11, 3, 2, 2, '#ffffff'); },
+  mag: (c) => { poly(c, [[8, 1], [10, 6], [15, 8], [10, 10], [8, 15], [6, 10], [1, 8], [6, 6]], '#b07aff'); disc(c, 8, 8, 2, '#f0e0ff'); },
+  def: (c) => { poly(c, [[3, 2], [13, 2], [13, 8], [8, 14], [3, 8]], '#6a7a8a'); poly(c, [[5, 4], [11, 4], [11, 8], [8, 12], [5, 8]], '#9aaabb'); px(c, 7, 4, 2, 8, '#c8a040'); },
+  crit: (c) => { c.strokeStyle = '#ffd060'; c.lineWidth = 2; c.beginPath(); c.arc(8, 8, 5, 0, Math.PI * 2); c.stroke(); px(c, 7, 1, 2, 4, '#ffd060'); px(c, 7, 11, 2, 4, '#ffd060'); px(c, 1, 7, 4, 2, '#ffd060'); px(c, 11, 7, 4, 2, '#ffd060'); px(c, 7, 7, 2, 2, '#ff4a2a'); },
+  critDmg: (c) => { poly(c, [[8, 0], [10, 5], [16, 4], [11, 8], [15, 14], [8, 11], [2, 15], [5, 8], [0, 3], [6, 5]], '#ff7a2a'); disc(c, 8, 8, 2.5, '#ffe080'); },
+  spd: (c) => { poly(c, [[4, 3], [9, 3], [9, 10], [14, 11], [14, 14], [4, 14]], '#8a6a4a'); px(c, 4, 12, 10, 2, '#4a3424'); thickLine(c, 0, 6, 3, 6, 1, '#e0e8f0'); thickLine(c, 0, 9, 3, 9, 1, '#e0e8f0'); },
+  resMax: (c, col = '#3a7ae0') => { poly(c, [[8, 1], [13, 9], [8, 15], [3, 9]], col); disc(c, 8, 10, 4.6, col); px(c, 6, 8, 1, 3, '#ffffff'); },
+};
+export function statIcon(k, color) {
+  return render('st_' + k + (color || ''), (c) => (STAT_DRAW[k] || STAT_DRAW.atk)(c, color));
+}
+
+// Ícones do menu de pausa.
+const UI_DRAW = {
+  play: (c) => poly(c, [[4, 2], [13, 8], [4, 14]], '#f0d090'),
+  bag: (c) => { poly(c, [[3, 6], [13, 6], [14, 14], [2, 14]], '#8a5a34'); px(c, 3, 6, 10, 2, '#a8743c'); c.strokeStyle = '#5a3a20'; c.lineWidth = 1.5; c.beginPath(); c.arc(8, 6, 3, Math.PI, 0); c.stroke(); px(c, 7, 9, 2, 2, '#e0c060'); },
+  map: (c) => { poly(c, [[1, 3], [6, 1], [10, 3], [15, 1], [15, 13], [10, 15], [6, 13], [1, 15]], '#d8c8a0'); px(c, 6, 1, 1, 12, '#a89870'); px(c, 10, 3, 1, 12, '#a89870'); px(c, 11, 6, 2, 2, '#d83a2a'); thickLine(c, 3, 11, 8, 6, 1, '#8a5a3a'); },
+  gear: (c) => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; px(c, 8 + Math.cos(a) * 5.5 - 1, 8 + Math.sin(a) * 5.5 - 1, 2, 2, '#a8a8b0'); } disc(c, 8, 8, 4.5, '#a8a8b0'); disc(c, 8, 8, 2, '#1a1620'); },
+  pad: (c) => { poly(c, [[2, 5], [14, 5], [15, 12], [12, 13], [10, 10], [6, 10], [4, 13], [1, 12]], '#8a8494'); px(c, 4, 7, 3, 1, '#1a1620'); px(c, 5, 6, 1, 3, '#1a1620'); px(c, 11, 6, 1, 1, '#d84a3a'); px(c, 12, 8, 1, 1, '#4ad85a'); },
+  export: (c) => { px(c, 2, 7, 2, 7, '#a89880'); px(c, 2, 12, 12, 2, '#a89880'); px(c, 12, 7, 2, 7, '#a89880'); thickLine(c, 8, 10, 8, 2, 2, '#8ad0ff'); poly(c, [[4, 5], [8, 1], [12, 5]], '#8ad0ff'); },
+  door: (c) => { px(c, 3, 1, 10, 14, '#4a3424'); px(c, 4, 2, 8, 13, '#7a5434'); px(c, 7, 2, 1, 13, '#5a3a24'); px(c, 10, 8, 1, 1, '#e0c060'); },
+  skull: (c) => { disc(c, 8, 7, 5, '#d8d0c0'); px(c, 5, 11, 6, 3, '#d8d0c0'); px(c, 5, 6, 2, 2, '#1a1620'); px(c, 9, 6, 2, 2, '#1a1620'); px(c, 7, 12, 1, 2, '#1a1620'); },
+  hourglass: (c) => { px(c, 3, 1, 10, 2, '#a07a3a'); px(c, 3, 13, 10, 2, '#a07a3a'); poly(c, [[4, 3], [12, 3], [8, 8], [12, 13], [4, 13], [8, 8]], '#c8d8e0'); poly(c, [[6, 11], [10, 11], [11, 13], [5, 13]], '#e0b860'); },
+  swords: (c) => { thickLine(c, 2, 2, 13, 13, 1, '#d8dce4'); thickLine(c, 13, 2, 2, 13, 1, '#d8dce4'); px(c, 3, 10, 3, 1, '#c8a040'); px(c, 10, 10, 3, 1, '#c8a040'); },
+};
+export function uiIcon(k) { return render('ui_' + k, (c) => (UI_DRAW[k] || UI_DRAW.play)(c)); }
