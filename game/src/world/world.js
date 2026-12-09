@@ -6,7 +6,7 @@ import { Camera } from './camera.js';
 import { Particles } from '../gfx/particles.js';
 import { Lighting } from '../gfx/lighting.js';
 import { bakeTiles, bakeDecor, drawLiquids } from '../gfx/tiles.js';
-import { makeBackground, drawBackground } from '../gfx/backgrounds.js';
+import { makeBackground, drawBackground, blit } from '../gfx/backgrounds.js';
 import { drawText, textWidth } from '../gfx/font.js';
 import { Enemy } from '../entities/enemy.js';
 import { Boss } from '../entities/boss.js';
@@ -45,7 +45,7 @@ export class World {
     this.camera = new Camera();
     this.camera.shakeEnabled = game.settings.shake;
     this.particles = new Particles();
-    this.particles.density = game.settings.particles;
+    this.particles.density = game.settings.particles * (game.settings.perf ? 0.5 : 1);
     this.lighting = game.lighting;
     this.player = game.player;
     this.entities = []; this.projectiles = []; this.areas = []; this.interactables = []; this.pickups = [];
@@ -283,9 +283,10 @@ export class World {
   // ------------------------------------------------------------------ desenho
   render(ctx) {
     const cam = this.camera, cx = cam.rx, cy = cam.ry, t = this.time;
-    drawBackground(ctx, this.bg, cam.x, cam.y, this.level.ph, this.time);
-    ctx.drawImage(this.decor.canvas, -cx, -cy);
-    ctx.drawImage(this.tilesCanvas, -cx, -cy);
+    const lite = !!this.game.settings.perf;
+    drawBackground(ctx, this.bg, cam.x, cam.y, this.level.ph, this.time, lite);
+    blit(ctx, this.decor.canvas, -cx, -cy);
+    blit(ctx, this.tilesCanvas, -cx, -cy);
     for (const i of this.interactables) if (this.onScreen(i, cx, cy)) i.draw(ctx, cx, cy, t, this);
     for (const k of this.pickups) k.draw(ctx, cx, cy, t);
     for (const e of this.entities) if (this.onScreen(e, cx, cy, 80)) e.draw(ctx, cx, cy, t, this);
@@ -304,7 +305,7 @@ export class World {
       for (const p of this.projectiles) if (p.kind !== 'arrow' && p.kind !== 'arrowRain' && p.kind !== 'knife' && p.kind !== 'debris' && p.kind !== 'harpoon') lights.push({ x: p.cx, y: p.cy, r: 34, color: p.kind === 'fire' ? '#ff8a30' : p.kind === 'ice' ? '#7ad8ff' : '#b070ff', intensity: 0.4 });
       if (this.tempLights) for (const l of this.tempLights) lights.push(l);
       lights.push({ x: this.player.cx, y: this.player.cy - 4, r: this.area.cave ? 90 : 60, color: '#ffd0a0', intensity: 0.12 });
-      this.lighting.render(ctx, this.ambient, lights, cx, cy, t);
+      this.lighting.render(ctx, this.ambient, lights, cx, cy, t, !lite);
     }
     // vinheta sutil (profundidade e foco no centro)
     if (!World.vignette) {
@@ -315,7 +316,7 @@ export class World {
       vctx.fillStyle = g; vctx.fillRect(0, 0, VIEW_W, VIEW_H);
       World.vignette = c;
     }
-    ctx.drawImage(World.vignette, 0, 0);
+    if (!lite) ctx.drawImage(World.vignette, 0, 0);
     if (this.rain.length) {
       ctx.strokeStyle = 'rgba(160,190,210,0.28)'; ctx.lineWidth = 1; ctx.beginPath();
       for (const r of this.rain) { ctx.moveTo(Math.round(r.x), Math.round(r.y)); ctx.lineTo(Math.round(r.x - 2), Math.round(r.y + 7)); }

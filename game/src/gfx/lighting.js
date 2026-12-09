@@ -21,32 +21,41 @@ const holeTex = (() => { let c = null; return () => {
   c = cc; return c;
 }; })();
 
+// Escala da camada de escuridão (1 = resolução do jogo). Meia resolução foi testada:
+// sem suavização fica serrilhada e com suavização custa mais caro em navegadores sem GPU.
+const LS = 1;
 export class Lighting {
-  constructor() { [this.canvas, this.ctx] = makeCanvas(VIEW_W, VIEW_H); this.enabled = true; }
-  render(target, ambient, lights, camX, camY, time) {
+  constructor() { [this.canvas, this.ctx] = makeCanvas(Math.ceil(VIEW_W * LS), Math.ceil(VIEW_H * LS)); this.enabled = true; }
+  render(target, ambient, lights, camX, camY, time, glow = true) {
     if (!this.enabled || !ambient) return;
-    const ctx = this.ctx;
+    const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+    ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = ambient;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'destination-out';
     const hole = holeTex();
-    const vis = [];
+    const vis = this.vis || (this.vis = []);
+    vis.length = 0;
     for (const L of lights) {
       const x = L.x - camX, y = L.y - camY;
       const fl = L.flicker ? 1 + Math.sin(time * 13 + L.x) * L.flicker * 0.5 + Math.sin(time * 7.3 + L.y) * L.flicker * 0.5 : 1;
       const r = L.r * fl * (L.scale || 1);
       if (x + r < 0 || x - r > VIEW_W || y + r < 0 || y - r > VIEW_H) continue;
-      ctx.drawImage(hole, x - r, y - r, r * 2, r * 2);
-      vis.push([x, y, r, L.color, L.intensity ?? 0.35]);
+      ctx.drawImage(hole, (x - r) * LS, (y - r) * LS, r * 2 * LS, r * 2 * LS);
+      if (glow) vis.push(x, y, r, L.color, L.intensity ?? 0.35);
     }
     ctx.globalCompositeOperation = 'source-over';
-    target.drawImage(this.canvas, 0, 0);
+    const sm = target.imageSmoothingEnabled;
+    target.imageSmoothingEnabled = false;
+    target.drawImage(this.canvas, 0, 0, W, H, 0, 0, VIEW_W, VIEW_H);
+    target.imageSmoothingEnabled = sm;
+    if (!glow) return;
     target.globalCompositeOperation = 'lighter';
-    for (const [x, y, r, color, a] of vis) {
-      target.globalAlpha = a;
-      target.drawImage(lightTex(color), x - r * 0.8, y - r * 0.8, r * 1.6, r * 1.6);
+    for (let i = 0; i < vis.length; i += 5) {
+      const x = vis[i], y = vis[i + 1], r = vis[i + 2];
+      target.globalAlpha = vis[i + 4];
+      target.drawImage(lightTex(vis[i + 3]), x - r * 0.8, y - r * 0.8, r * 1.6, r * 1.6);
     }
     target.globalAlpha = 1;
     target.globalCompositeOperation = 'source-over';

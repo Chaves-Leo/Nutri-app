@@ -290,7 +290,7 @@ export class UI {
       h('div', { class: 'ttxt' }, title ? h('div', { class: 'ttitle' }, title) : null, h('div', null, text)));
     this.toastEl.append(el);
     this.toasts.push({ el, t: kind === 'quest' || kind === 'level' || kind === 'item' ? 5 : 3.2 });
-    while (this.toasts.length > 5) { const o2 = this.toasts.shift(); o2.el.remove(); }
+    while (this.toasts.length > 4) { const o2 = this.toasts.shift(); o2.el.remove(); }
   }
   // Cartão de item novo: ícone grande com moldura da raridade.
   itemToast(id, n = 1, verb = 'Item obtido') {
@@ -301,7 +301,7 @@ export class UI {
         h('div', { class: 'irar' }, RARITY[def.rarity]?.name || '')));
     this.toastEl.append(el);
     this.toasts.push({ el, t: 4.2 });
-    while (this.toasts.length > 5) { const o2 = this.toasts.shift(); o2.el.remove(); }
+    while (this.toasts.length > 4) { const o2 = this.toasts.shift(); o2.el.remove(); }
   }
   loot(name, n, color, icon) {
     const last = this.lootRows[this.lootRows.length - 1];

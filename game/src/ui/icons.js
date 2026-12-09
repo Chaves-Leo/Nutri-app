@@ -131,6 +131,9 @@ const UI_DRAW = {
   warn: (c) => { poly(c, [[8, 1], [15, 14], [1, 14]], '#e0703a'); px(c, 7, 5, 2, 5, '#1a0a04'); px(c, 7, 11, 2, 2, '#1a0a04'); },
   flame: (c) => { poly(c, [[8, 1], [13, 8], [12, 13], [8, 15], [4, 13], [3, 8]], '#ff7a2a'); poly(c, [[8, 6], [11, 11], [8, 14], [5, 11]], '#ffd060'); },
   dot: (c) => { disc(c, 8, 8, 4, '#c8b8a0'); disc(c, 7, 7, 1.5, '#ffffff'); },
+  lock: (c) => { c.strokeStyle = '#a8a0b0'; c.lineWidth = 2; c.beginPath(); c.arc(8, 7, 3.5, Math.PI, 0); c.stroke(); px(c, 4, 7, 2, 1, '#a8a0b0'); px(c, 10, 7, 2, 1, '#a8a0b0'); px(c, 3, 7, 10, 8, '#c8a040'); px(c, 3, 7, 10, 2, '#e8c860'); px(c, 7, 10, 2, 3, '#3a2a10'); },
+  train: (c) => { px(c, 2, 5, 9, 6, '#6a3a2a'); px(c, 3, 6, 3, 3, '#ffd060'); px(c, 11, 3, 3, 8, '#3a3a44'); px(c, 11, 1, 3, 2, '#8a8a90'); disc(c, 5, 12, 2, '#2a2a30'); disc(c, 11, 12, 2, '#2a2a30'); px(c, 1, 11, 14, 1, '#8a7a6a'); },
+  check: (c) => { thickLine(c, 3, 8, 6, 12, 2, '#7ae07a'); thickLine(c, 6, 12, 13, 3, 2, '#7ae07a'); },
   swords: (c) => { thickLine(c, 2, 2, 13, 13, 1, '#d8dce4'); thickLine(c, 13, 2, 2, 13, 1, '#d8dce4'); px(c, 3, 10, 3, 1, '#c8a040'); px(c, 10, 10, 3, 1, '#c8a040'); },
 };
 export function uiIcon(k) { return render('ui_' + k, (c) => (UI_DRAW[k] || UI_DRAW.play)(c)); }

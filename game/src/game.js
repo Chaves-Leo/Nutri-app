@@ -24,7 +24,7 @@ import { randInt } from './core/math.js';
 import { attachFx } from './fx.js';
 import { UI } from './ui/ui.js';
 
-export const DEFAULT_SETTINGS = { master: 0.8, music: 0.55, sfx: 0.8, scale: 0, fullscreen: false, shake: true, particles: 1, lighting: true, bindings: null, showFps: false };
+export const DEFAULT_SETTINGS = { master: 0.8, music: 0.55, sfx: 0.8, scale: 0, fullscreen: false, shake: true, particles: 1, lighting: true, bindings: null, showFps: false, perf: false, perfAsked: false };
 
 export function loadSettings() {
   const s = { ...DEFAULT_SETTINGS };
@@ -33,7 +33,7 @@ export function loadSettings() {
     if (raw && typeof raw === 'object') {
       for (const k of ['master', 'music', 'sfx']) if (typeof raw[k] === 'number') s[k] = Math.min(1, Math.max(0, raw[k]));
       if ([0, 1, 2, 3, 4, 5, 6].includes(raw.scale)) s.scale = raw.scale;
-      for (const k of ['shake', 'lighting', 'showFps']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
+      for (const k of ['shake', 'lighting', 'showFps', 'perf', 'perfAsked']) if (typeof raw[k] === 'boolean') s[k] = raw[k];
       if ([0.35, 0.6, 1].includes(raw.particles)) s.particles = raw.particles;
       if (raw.bindings && typeof raw.bindings === 'object') s.bindings = raw.bindings;
     }
@@ -44,7 +44,7 @@ export function loadSettings() {
 export class Game {
   constructor(canvas, uiRoot) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = canvas.getContext('2d', { alpha: false });
     this.ctx.imageSmoothingEnabled = false;
     this.settings = loadSettings();
     input.loadBindings(this.settings.bindings);
@@ -75,7 +75,7 @@ export class Game {
     storage.set(SETTINGS_KEY, JSON.stringify(this.settings));
     audio.setVolumes(this.settings);
     this.lighting.enabled = this.settings.lighting;
-    if (this.world) { this.world.camera.shakeEnabled = this.settings.shake; this.world.particles.density = this.settings.particles; }
+    if (this.world) { this.world.camera.shakeEnabled = this.settings.shake; this.world.particles.density = this.settings.particles * (this.settings.perf ? 0.5 : 1); }
   }
 
   keyHint(action) {
@@ -129,6 +129,7 @@ export class Game {
     const sp = resolveSpawn(areaId, spawnName) || Object.values(AREAS[areaId].spawns)[0];
     const prevRegion = this.world?.area.region;
     this.world = new World(this, areaId);
+    this.profile.flags['visit_' + areaId] = true;
     this.player.setState('move'); this.player.attack = null; this.player.dead = false;
     this.world.placePlayer(sp[0], sp[1], dir);
     this.profile.area = areaId;
@@ -439,7 +440,7 @@ export class Game {
       if (!this.player.dead) {
         if (input.pressed('pause')) { this.ui.openPause(); return; }
         if (input.pressed('inventory')) { this.ui.openMenu('equip'); return; }
-        if (input.pressed('journal')) { this.ui.openMenu('quests'); return; }
+        if (input.pressed('journal')) { this.ui.openMenu('map'); return; }
       }
       this.world.update(dt);
       this.profile.stats.playTime += dt;

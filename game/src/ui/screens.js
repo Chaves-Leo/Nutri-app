@@ -20,7 +20,8 @@ import { activeQuests } from '../systems/quests.js';
 import { shopStock, buy, canSell, sell } from '../systems/shop.js';
 import { recipeVisible, recipeStatus, craft, upgradeStatus, upgrade } from '../systems/crafting.js';
 import { exportCode, importCode, deleteSave } from '../systems/save.js';
-import { validCheckpoint } from '../world/areas/index.js';
+import { validCheckpoint, AREAS } from '../world/areas/index.js';
+import { renderWorldMap, REGION_POS, AREA_POS, MAP_W, MAP_H } from './worldmap.js';
 
 const btn = (label, onclick, o = {}) => h('button', { class: 'btn ' + (o.cls || ''), nav: true, onclick: (e) => { if (o.sound !== false) audio.play('confirm'); onclick(e); }, 'data-key': o.key || label, disabled: o.disabled, title: o.title }, label);
 const fmtTime = (s) => { s = Math.floor(s); const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60); return `${hh}h ${String(mm).padStart(2, '0')}min`; };
@@ -145,7 +146,7 @@ export function pauseScreen(ui) {
       h('div', { class: 'menu icons' },
         ibtn('play', 'Continuar', () => ui.close('pause'), { key: 'resume', cls: 'primary' }),
         ibtn('bag', 'Personagem', () => { ui.close('pause', true); menuScreen(ui, 'inv'); }),
-        ibtn('map', 'Missões e mapa', () => { ui.close('pause', true); menuScreen(ui, 'quests'); }),
+        ibtn('map', 'Mapa e missões', () => { ui.close('pause', true); menuScreen(ui, 'map'); }),
         ibtn('gear', 'Configurações', () => settingsScreen(ui)),
         ibtn('pad', 'Controles', () => controlsScreen(ui)),
         ibtn('export', 'Exportar save', () => { g.saveNow(true); exportScreen(ui); }),
@@ -211,6 +212,7 @@ export function settingsScreen(ui) {
       }, { key: 'fs' })),
       toggle('shake', 'Tremor de tela'), toggle('lighting', 'Iluminação dinâmica'),
       h('div', { class: 'setrow' }, h('span', null, 'Partículas'), btn(parts.find((p) => p[0] === s.particles)?.[1] || 'Alta', () => { const i = parts.findIndex((p) => p[0] === s.particles); set('particles', parts[(i + 1) % parts.length][0]); }, { key: 'particles' })),
+      toggle('perf', 'Modo desempenho (PCs mais fracos)'),
       toggle('showFps', 'Mostrar FPS'),
       h('h3', null, 'Controles'),
       h('div', { class: 'muted small' }, 'Clique num campo e pressione a nova tecla ou botão do mouse. Esc cancela, Backspace limpa. Gamepad padrão é detectado automaticamente.'),
@@ -250,7 +252,7 @@ export function controlsScreen(ui) {
 }
 
 // ====================================================================== Menu do personagem
-const TABS = [['inv', 'Personagem'], ['talents', 'Talentos'], ['quests', 'Missões e mapa']];
+const TABS = [['inv', 'Personagem'], ['talents', 'Talentos'], ['quests', 'Missões'], ['map', 'Mapa']];
 const TAB_ALIAS = { equip: 'inv', items: 'inv' };
 
 export function menuScreen(ui, tab = 'inv') {
@@ -271,7 +273,7 @@ export function menuScreen(ui, tab = 'inv') {
       h('div', { class: 'tabhint' }, `${input.label('block')} / ${input.label('heavy')}`),
       h('div', { class: 'gold' }, img(goldIcon()), String(p.gold)),
       h('button', { class: 'xbtn', nav: true, 'data-key': 'close', title: 'Fechar', onclick: () => { audio.play('cancel'); ui.close('menu'); } }, '✕'));
-    const body = st.tab === 'inv' ? invTab(ui, rebuild, st) : st.tab === 'talents' ? talentsTab(ui, rebuild) : questsTab(ui);
+    const body = st.tab === 'inv' ? invTab(ui, rebuild, st) : st.tab === 'talents' ? talentsTab(ui, rebuild) : st.tab === 'map' ? mapTab(ui) : questsTab(ui);
     return h('div', { class: 'modal big menu' }, header, body);
   };
   ui.rerender(entry, build);
@@ -508,37 +510,19 @@ function talentsTab(ui, rebuild) {
     detail);
 }
 
+const STATE_TXT = { done: 'Guardião derrotado', here: 'Você está aqui', wip: 'Ainda não alcançado', open: 'Estação liberada', locked: 'Ainda não alcançado' };
+function regionState(g, id) {
+  const p = g.profile, r = REGIONS[id];
+  if (id === g.world?.area.region) return 'here';
+  if (p.flags['boss_' + (r.bossId || '')]) return 'done';
+  if (!r.built) return 'wip';
+  return p.stations[id] ? 'open' : 'locked';
+}
+
 function questsTab(ui) {
   const g = ui.game, p = g.profile;
-  const detail = h('div', { class: 'detailwrap' });
-  const show = (node) => detail.replaceChildren(node);
-  const curRegion = g.world?.area.region;
-  const regionState = (id) => {
-    const r = REGIONS[id];
-    if (p.flags['boss_' + (r.bossId || '')]) return 'done';
-    if (id === curRegion) return 'here';
-    if (!r.built) return 'wip';
-    return p.stations[id] ? 'open' : 'locked';
-  };
-  const STATE_TXT = { done: 'Guardião derrotado', here: 'Você está aqui', wip: 'Em construção', open: 'Estação liberada', locked: 'Bloqueada' };
-  const regionDetail = (id) => {
-    const r = REGIONS[id], stt = regionState(id), beaten = p.flags['boss_' + (r.bossId || '')];
-    return h('div', { class: 'panel detail' }, h('div', { class: 'dbody' },
-      h('div', { class: 'dtitle', style: { color: '#f0d8a0', fontSize: '17px' } }, `${r.order}. ${r.name}`),
-      h('div', { class: 'dtags' }, h('span', null, 'Nível ' + r.level), h('span', { class: 'st-' + stt }, STATE_TXT[stt]), id === curRegion && stt === 'done' ? h('span', null, 'Você está aqui') : null),
-      h('p', { class: 'desc' }, r.subtitle),
-      h('div', { class: 'guard' + (beaten ? ' beaten' : '') }, img(uiIcon('skull'), 'ico st'), h('span', null, 'Guardião'), h('b', null, r.boss), beaten ? h('i', null, '✓') : null),
-      r.station ? h('div', { class: 'small muted' }, `Estação: ${r.station.name}`) : null));
-  };
-  const stations = REGION_ORDER.map((id) => {
-    const r = REGIONS[id], stt = regionState(id);
-    const b = h('button', { class: 'station ' + stt, nav: true, 'data-key': 'rg_' + id },
-      h('span', { class: 'dot' }, stt === 'done' ? '✓' : String(r.order)), h('b', null, r.name), h('span', { class: 'lv' }, 'Nv ' + r.level));
-    b._onFocus = () => show(regionDetail(id));
-    return b;
-  });
-  const qs = activeQuests(p).sort((a, b) => (a.done - b.done) || (b.def.main ? 1 : 0) - (a.def.main ? 1 : 0));
-  const qEls = qs.length ? qs.map((q) => {
+  const qs = activeQuests(p);
+  const card = (q) => {
     const st = q.def.stages[q.stage];
     let prog = null;
     if (!q.done && st?.obj?.type === 'kill') prog = [q.progress, st.obj.qty];
@@ -547,14 +531,57 @@ function questsTab(ui) {
     return h('div', { class: 'qcard' + (q.done ? ' done' : '') + (q.def.main ? ' main' : '') },
       h('div', { class: 'qtop' }, h('b', null, (q.def.main ? '★ ' : '') + q.def.name), h('span', { class: 'qstep' }, q.done ? 'Concluída ✓' : `Etapa ${q.stage + 1}/${steps}`)),
       !q.done && st ? h('div', { class: 'qtext' }, st.text) : null,
+      h('div', { class: 'qpips' }, Array.from({ length: steps }, (_, i) => h('i', { class: q.done || i < q.stage ? 'on' : i === q.stage ? 'cur' : '' }))),
       prog ? h('div', { class: 'minibar xp' }, h('div', { class: 'fill', style: { width: Math.round(100 * prog[0] / prog[1]) + '%' } }), h('span', null, `${prog[0]} / ${prog[1]}`)) : null);
-  }) : [h('div', { class: 'muted' }, 'Nenhuma missão. Converse com as pessoas do porto.')];
-  show(regionDetail(curRegion && REGIONS[curRegion] ? curRegion : REGION_ORDER[0]));
-  return h('div', { class: 'qgrid' },
-    h('div', { class: 'panel railpanel' }, h('h3', null, 'A Linha Velada'), h('div', { class: 'rail' }, stations)),
-    h('div', { class: 'panel' }, h('h3', null, 'Missões'), h('div', { class: 'scroll', nav: true, 'data-key': 'qscroll', tabindex: -1 }, qEls),
-      h('div', { class: 'chips' }, h('span', null, img(uiIcon('hourglass')), fmtTime(p.stats.playTime)), h('span', null, img(uiIcon('swords')), String(p.stats.kills) + ' abates'), h('span', null, img(uiIcon('skull')), String(p.stats.deaths) + ' mortes'))),
-    detail);
+  };
+  const active = qs.filter((q) => !q.done), done = qs.filter((q) => q.done);
+  return h('div', { class: 'cols2' },
+    h('div', { class: 'panel' }, h('h3', null, 'Em andamento'), h('div', { class: 'scroll', nav: true, 'data-key': 'qscroll', tabindex: -1 }, active.length ? active.map(card) : h('div', { class: 'muted' }, 'Nenhuma missão ativa. Converse com as pessoas do porto.'))),
+    h('div', { class: 'panel' }, h('h3', null, 'Concluídas'), h('div', { class: 'scroll' }, done.length ? done.map(card) : h('div', { class: 'muted' }, 'Nenhuma ainda.')),
+      h('div', { class: 'chips' }, h('span', null, img(uiIcon('hourglass')), fmtTime(p.stats.playTime)), h('span', null, img(uiIcon('swords')), String(p.stats.kills) + ' abates'), h('span', null, img(uiIcon('skull')), String(p.stats.deaths) + ' mortes'))));
+}
+
+function mapTab(ui) {
+  const g = ui.game, p = g.profile;
+  const state = Object.fromEntries(REGION_ORDER.map((id) => [id, regionState(g, id)]));
+  const src = renderWorldMap(state);
+  const cv = h('canvas', { class: 'mapcv', width: MAP_W, height: MAP_H });
+  cv.getContext('2d').drawImage(src, 0, 0);
+  const S = 2;
+  const card = h('div', { class: 'mapcard' });
+  const curArea = g.world?.areaId;
+  const regionCard = (id) => {
+    const r = REGIONS[id], stt = state[id], beaten = p.flags['boss_' + (r.bossId || '')];
+    const hidden = stt === 'locked' || stt === 'wip';
+    const areas = Object.values(AREAS).filter((a) => a.region === id);
+    return [h('div', { class: 'mc-title' }, `${r.order}. ${r.name}`),
+      h('div', { class: 'dtags' }, h('span', null, 'Nível ' + r.level), h('span', { class: 'st-' + stt }, STATE_TXT[stt]), beaten && stt === 'here' ? h('span', { class: 'st-done' }, 'Guardião derrotado') : null),
+      h('div', { class: 'mc-sub' }, hidden ? '???' : r.subtitle),
+      h('div', { class: 'guard' + (beaten ? ' beaten' : '') }, img(uiIcon('skull'), 'ico st'), h('span', null, 'Guardião'), h('b', null, hidden ? '???' : r.boss), beaten ? h('i', null, '✓') : null),
+      areas.length ? h('div', { class: 'mc-areas' }, areas.map((a) => {
+        const v = p.flags['visit_' + a.id];
+        return h('span', { class: (a.id === curArea ? 'cur' : v ? 'vis' : 'unk') }, img(uiIcon(a.id === curArea ? 'play' : v ? 'check' : 'lock'), 'ico'), v ? a.name : '???');
+      })) : hidden ? h('div', { class: 'small muted' }, stt === 'wip' ? 'Esta região chega nos próximos capítulos.' : 'Restaure a estação para viajar até aqui.') : null];
+  };
+  const marks = REGION_ORDER.map((id) => {
+    const P = REGION_POS[id], stt = state[id], r = REGIONS[id];
+    const hidden = stt === 'locked' || stt === 'wip';
+    const icon = stt === 'here' ? 'play' : stt === 'done' ? 'check' : hidden ? 'lock' : 'train';
+    const b = h('button', { class: 'mapmark ' + stt, nav: true, 'data-key': 'mk_' + id, style: { left: P.x * S + 'px', top: P.y * S + 'px' } },
+      h('span', { class: 'pin' }, img(uiIcon(icon), 'ico')), h('span', { class: 'mlabel' }, hidden ? '???' : r.name));
+    b._onFocus = () => card.replaceChildren(...regionCard(id));
+    return b;
+  });
+  const dots = Object.values(AREAS).filter((a) => AREA_POS[a.id] && REGION_POS[a.region]).map((a) => {
+    const [dx, dy] = AREA_POS[a.id], P = REGION_POS[a.region];
+    const v = p.flags['visit_' + a.id];
+    return h('span', { class: 'adot ' + (a.id === curArea ? 'cur' : v ? 'vis' : 'unk'), title: v ? a.name : '???', style: { left: (P.x + dx) * S + 'px', top: (P.y + dy) * S + 'px' } }, v || a.id === curArea ? null : img(uiIcon('lock'), 'ico'));
+  });
+  const startId = state[g.world?.area.region] ? g.world.area.region : REGION_ORDER[0];
+  card.replaceChildren(...regionCard(startId));
+  return h('div', { class: 'mapwrap', style: { width: MAP_W * S + 'px', height: MAP_H * S + 'px' } }, cv, dots, marks, card,
+    h('div', { class: 'maplegend' }, h('span', null, img(uiIcon('play'), 'ico'), 'Você'), h('span', null, img(uiIcon('check'), 'ico'), 'Concluída'), h('span', null, img(uiIcon('train'), 'ico'), 'Estação'), h('span', null, img(uiIcon('lock'), 'ico'), 'Não alcançada')),
+    h('div', { class: 'maptitle' }, 'A Linha Velada'));
 }
 
 // ====================================================================== Loja

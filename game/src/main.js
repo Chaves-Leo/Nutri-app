@@ -37,20 +37,42 @@ window.addEventListener('keydown', unlock);
 // Laço com passo fixo: lógica determinística, desenho a cada quadro.
 let acc = 0, last = performance.now(), frames = 0, fpsT = 0;
 let paused = false;
+let slowSecs = 0;
 function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
   if (dt > 0.25) dt = 0.25; // evita "espiral da morte" após aba inativa
+  // Monitores de 60 Hz entregam intervalos com pequena variação; sem este ajuste,
+  // alguns quadros rodam 0 passos e outros 2, o que aparece como "tranco".
+  if (Math.abs(dt - STEP) < 0.002) dt = STEP;
+  let steps = 0;
   if (!paused) {
     acc += dt;
-    let steps = 0;
     while (acc >= STEP && steps < 5) { safeUpdate(STEP); acc -= STEP; steps++; }
     if (steps === 5) acc = 0;
   }
-  try { game.render(); } catch (e) { reportError(e); }
-  frames++; fpsT += dt;
-  if (fpsT >= 1) { game.fps = frames; frames = 0; fpsT = 0; }
+  // Em monitores de 120/144 Hz não há o que redesenhar se a lógica não avançou.
+  if (steps > 0 || paused) {
+    try { game.render(); } catch (e) { reportError(e); }
+    frames++;
+  }
+  fpsT += dt;
+  if (fpsT >= 1) {
+    game.fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
+    autoPerf();
+  }
   requestAnimationFrame(frame);
+}
+
+// Se o jogo ficar abaixo de ~45 FPS por alguns segundos durante a partida, liga o modo desempenho (uma vez).
+function autoPerf() {
+  const s = game.settings;
+  if (s.perf || s.perfAsked || game.mode !== 'play' || document.hidden) { slowSecs = 0; return; }
+  slowSecs = game.fps < 45 ? slowSecs + 1 : 0;
+  if (slowSecs >= 4) {
+    s.perf = true; s.perfAsked = true; game.saveSettings();
+    game.ui.toast('FPS baixo detectado: ativei o Modo desempenho (pode desligar em Configurações).', 'warn', { title: 'Desempenho' });
+  }
 }
 
 let errCount = 0;

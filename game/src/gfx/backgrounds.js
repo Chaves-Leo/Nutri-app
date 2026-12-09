@@ -575,14 +575,23 @@ export function makeBackground(regionId, theme, cave, opt = {}) {
   return L;
 }
 
-export function drawBackground(ctx, layers, camX, camY, levelH, time = 0) {
+// Desenha só a parte da imagem que cai dentro da tela (evita rasterizar pixels invisíveis).
+export function blit(ctx, img, dx, dy) {
+  dx = Math.round(dx); dy = Math.round(dy);
+  const sx = Math.max(0, -dx), sy = Math.max(0, -dy);
+  const w = Math.min(img.width - sx, VIEW_W - Math.max(0, dx)), h = Math.min(img.height - sy, VIEW_H - Math.max(0, dy));
+  if (w > 0 && h > 0) ctx.drawImage(img, sx, sy, w, h, dx + sx, dy + sy, w, h);
+}
+
+export function drawBackground(ctx, layers, camX, camY, levelH, time = 0, lite = false) {
   for (const L of layers) {
-    if (L.fixed || L.factor === 0) { ctx.drawImage(L.canvas, 0, 0); continue; }
+    if (lite && L.drift) continue; // modo desempenho: sem nuvens móveis
+    if (L.fixed || L.factor === 0) { blit(ctx, L.canvas, 0, 0); continue; }
     const W = L.canvas.width;
     const sx = camX * L.factor + (L.drift ? time * L.drift : 0);
     const x = -Math.floor(((sx % W) + W) % W);
     const oy = Math.round(-Math.max(0, camY - (levelH - VIEW_H)) * L.factor * 0.3 + Math.max(0, (levelH - VIEW_H) - camY) * L.factor * 0.25);
-    ctx.drawImage(L.canvas, x, oy);
-    if (x + W < VIEW_W) ctx.drawImage(L.canvas, x + W, oy);
+    blit(ctx, L.canvas, x, oy);
+    if (x + W < VIEW_W) blit(ctx, L.canvas, x + W, oy);
   }
 }

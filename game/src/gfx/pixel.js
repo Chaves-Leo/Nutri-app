@@ -1,9 +1,10 @@
 // Primitivas de pixel art: linhas grossas, discos, contorno, silhueta de flash e espelhamento.
-export function makeCanvas(w, h) {
+// opts.read: canvas de trabalho lido com getImageData (fica na CPU, leitura barata).
+export function makeCanvas(w, h, opts) {
   const c = typeof OffscreenCanvas !== 'undefined' && !globalThis.__forceDomCanvas
     ? new OffscreenCanvas(w, h)
     : Object.assign(document.createElement('canvas'), { width: w, height: h });
-  const ctx = c.getContext('2d');
+  const ctx = opts?.read ? c.getContext('2d', { willReadFrequently: true }) : c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   return [c, ctx];
 }
@@ -56,7 +57,10 @@ export function outline(canvas, color = '#0b0910') {
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;
   const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
+  outlineData(img.data, w, h, color);
+  ctx.putImageData(img, 0, 0);
+}
+export function outlineData(d, w, h, color = '#0b0910') {
   const [r, g, b] = hexToRgb(color);
   const solid = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) solid[i] = d[i * 4 + 3] > 40 ? 1 : 0;
@@ -69,7 +73,6 @@ export function outline(canvas, color = '#0b0910') {
       }
     }
   }
-  ctx.putImageData(img, 0, 0);
 }
 
 // Volume automático: luz do alto/esquerda (brilho de aro azulado), sombra embaixo/direita
@@ -78,7 +81,10 @@ export function shadeVolume(canvas, strength = 1) {
   const ctx = canvas.getContext('2d');
   const { width: w, height: h } = canvas;
   const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
+  shadeVolumeData(img.data, w, h, strength);
+  ctx.putImageData(img, 0, 0);
+}
+export function shadeVolumeData(d, w, h, strength = 1) {
   const op = new Uint8Array(w * h);
   let minY = h, maxY = 0;
   for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 40) { op[i] = 1; const y = (i / w) | 0; if (y < minY) minY = y; if (y > maxY) maxY = y; }
@@ -105,7 +111,6 @@ export function shadeVolume(canvas, strength = 1) {
     out[k] = r * m; out[k + 1] = g * m; out[k + 2] = b * m;
   }
   d.set(out);
-  ctx.putImageData(img, 0, 0);
 }
 
 export function silhouette(canvas, color = '#ffffff') {

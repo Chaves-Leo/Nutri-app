@@ -1,6 +1,6 @@
 // Banco de sprites: gera (uma vez) e cacheia quadros de animação a partir de especificações de dados.
 // Para trocar por arte final, basta devolver o mesmo formato {W,H,ox,oy,anims{frames[{img,flip}]}}.
-import { makeCanvas, outline, silhouette, mirror, shadeVolume } from './pixel.js';
+import { makeCanvas, silhouette, mirror, shadeVolumeData, outlineData } from './pixel.js';
 import { drawHumanoid, samplePose, COMMON_ANIMS } from './rig.js';
 import { drawQuad, drawFlyer, drawPlant, QUAD_ANIMS, FLY_ANIMS, PLANT_ANIMS } from './creatures.js';
 
@@ -28,14 +28,19 @@ function bake(spec) {
   const ox = Math.floor(W / 2), oy = H - Math.ceil(6 * s);
   const anims = { ...kind.anims, ...(spec.anims || {}) };
   const out = { W, H, ox, oy, anims: {} };
+  // Desenha num canvas de trabalho na CPU, processa os pixels uma vez e copia para o quadro final.
+  const [sc, sctx] = makeCanvas(W, H, { read: true });
   for (const [name, anim] of Object.entries(anims)) {
     const frames = [];
     for (let i = 0; i < anim.frames; i++) {
       const pose = samplePose(anim, i, spec.base || {}, spec.genOpt);
+      sctx.clearRect(0, 0, W, H);
+      kind.draw(sctx, spec.look, pose, ox, oy);
+      const img = sctx.getImageData(0, 0, W, H);
+      if (spec.shade !== false) shadeVolumeData(img.data, W, H, spec.shadeStrength ?? 1);
+      outlineData(img.data, W, H, spec.outline || '#0b0910');
       const [c, ctx] = makeCanvas(W, H);
-      kind.draw(ctx, spec.look, pose, ox, oy);
-      if (spec.shade !== false) shadeVolume(c, spec.shadeStrength ?? 1);
-      outline(c, spec.outline || '#0b0910');
+      ctx.putImageData(img, 0, 0);
       frames.push({ img: c, flip: mirror(c), flash: null, flashFlip: null });
     }
     out.anims[name] = { frames, fps: anim.fps || 10, loop: !!anim.loop, segments: anim.segments || null };
