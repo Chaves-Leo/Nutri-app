@@ -203,7 +203,7 @@ export class Game {
         if (r.gold) parts.push(`+${r.gold} ouro`);
         for (const [m, n] of Object.entries(r.mats || {})) parts.push(`+${n} ${MATERIALS[m].name}`);
         for (const [id, n] of r.items || []) parts.push(`${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`);
-        this.ui.toast(`Missão concluída: ${q.name}${parts.length ? ' — ' + parts.join(', ') : ''}`, 'quest');
+        this.ui.toast(`${q.name}${parts.length ? ' — ' + parts.join(', ') : ''}`, 'quest', { title: 'Missão concluída' });
         if (e.levels) this.onLevelUp(e.levels);
       } else {
         const st = q.stages[e.stage];
@@ -271,7 +271,7 @@ export class Game {
 
   giveItem(id, n = 1) {
     const r = addItem(this.profile, id, n);
-    if (r.ok) this.ui.toast(`Obtido: ${ITEMS[id].name}${n > 1 ? ' ×' + n : ''}`, 'loot');
+    if (r.ok) this.ui.itemToast(id, n);
     else this.ui.toast(`${ITEMS[id].name}: ${r.reason || 'sem espaço'}`, 'warn');
     return r.ok;
   }
@@ -302,10 +302,10 @@ export class Game {
 
   collectPickup(pk) {
     const p = this.profile;
-    if (pk.kind === 'gold') { addGold(p, pk.value); audio.play('coin'); this.ui.loot('Ouro', pk.value, '#ffd040'); }
+    if (pk.kind === 'gold') { addGold(p, pk.value); audio.play('coin'); this.ui.loot('Ouro', pk.value, '#ffd040', 'gold'); }
     else if (pk.kind === 'mat') {
       const got = addMaterial(p, pk.id, pk.value);
-      if (got > 0) { audio.play('pickup'); this.ui.loot(MATERIALS[pk.id].name, got, MATERIALS[pk.id].color); }
+      if (got > 0) { audio.play('pickup'); this.ui.loot(MATERIALS[pk.id].name, got, MATERIALS[pk.id].color, pk.id); }
       else this.ui.toast(`Limite de ${MATERIALS[pk.id].name} atingido.`, 'warn');
       this.refreshNpcMarkers();
     }
@@ -332,7 +332,7 @@ export class Game {
     pl.refreshStats();
     pl.hp = pl.maxHp;
     audio.play('levelup');
-    this.ui.toast(`Nível ${this.profile.level}! +${n} ponto${n > 1 ? 's' : ''} de talento (Tab → Talentos).`, 'level');
+    this.ui.toast(`+${n} ponto${n > 1 ? 's' : ''} de talento (Tab → Talentos)`, 'level', { title: `Nível ${this.profile.level}!` });
     if (this.world) this.world.particles.burst(pl.cx, pl.cy, 30, { angle: -Math.PI / 2, spread: 1.4, speed: 90, color: '#ffe080', life: 0.9, size: 2, add: true });
   }
 

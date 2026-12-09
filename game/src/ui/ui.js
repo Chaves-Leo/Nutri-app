@@ -9,7 +9,8 @@ import { QUESTS } from '../data/quests.js';
 import { xpToNext } from '../systems/progression.js';
 import { countItem } from '../systems/inventory.js';
 import { currentObjective } from '../systems/quests.js';
-import { skillIcon, matIcon, goldIcon, itemIcon } from './icons.js';
+import { skillIcon, matIcon, goldIcon, itemIcon, uiIcon } from './icons.js';
+import { RARITY } from '../data/items.js';
 import * as S from './screens.js';
 
 const DIRS = ['up', 'down', 'left', 'right'];
@@ -68,6 +69,9 @@ export class UI {
     this.dlgEl = h('div', { class: 'dialogue hidden' });
     this.screenEl = h('div', { class: 'screens' });
     this.fpsEl = h('div', { class: 'fps hidden' });
+    this.promptKey = h('span', { class: 'pkey' }); this.promptLbl = h('span', { class: 'plbl' });
+    this.promptEl = h('div', { class: 'iprompt hidden' }, this.promptKey, this.promptLbl);
+    this.hudEl.append(this.promptEl);
     r.append(this.hudEl, this.bossEl, this.lootEl, this.bannerEl, this.barkEl, this.dlgEl, this.screenEl, this.toastEl, this.saveEl, this.fpsEl);
     this.dlgEl.addEventListener('click', () => this.advanceDialogue());
   }
@@ -182,6 +186,7 @@ export class UI {
     else if (this.stack.length && !isTyping() && !input.captureCb) this.updateNav(dt);
     this.updateHud(dt);
     this.updateToasts(dt);
+    if (this._promptOn && (!this.game.world || this.game.mode !== 'play' || this.dlg)) this.setPrompt(null);
     const mo = this.stack.length > 0;
     if (mo !== this._menuOpen) { this._menuOpen = mo; this.root.classList.toggle('menu-open', mo); }
   }
@@ -277,19 +282,54 @@ export class UI {
   hideBossBar() { this.boss = null; this.bossEl.classList.add('hidden'); }
 
   // ------------------------------------------------------------------ avisos
-  toast(text, kind = 'info') {
-    const el = h('div', { class: 'toast ' + kind }, text);
+  toast(text, kind = 'info', o = {}) {
+    let title = o.title;
+    if (!title && kind === 'quest') { const i = text.indexOf(': '); if (i > 0 && i < 24) { title = text.slice(0, i); text = text.slice(i + 2); } }
+    const icon = o.icon || uiIcon({ quest: 'scroll', level: 'up', warn: 'warn', good: 'flame', loot: 'dot' }[kind] || 'dot');
+    const el = h('div', { class: 'toast ' + kind }, h('span', { class: 'tico' }, img(icon, 'ico')),
+      h('div', { class: 'ttxt' }, title ? h('div', { class: 'ttitle' }, title) : null, h('div', null, text)));
     this.toastEl.append(el);
-    this.toasts.push({ el, t: kind === 'quest' || kind === 'level' ? 5 : 3.2 });
-    while (this.toasts.length > 5) { const o = this.toasts.shift(); o.el.remove(); }
+    this.toasts.push({ el, t: kind === 'quest' || kind === 'level' || kind === 'item' ? 5 : 3.2 });
+    while (this.toasts.length > 5) { const o2 = this.toasts.shift(); o2.el.remove(); }
   }
-  loot(name, n, color) {
+  // Cartão de item novo: ícone grande com moldura da raridade.
+  itemToast(id, n = 1, verb = 'Item obtido') {
+    const def = ITEMS[id]; if (!def) return;
+    const rc = RARITY[def.rarity]?.color || '#c8c2b4';
+    const el = h('div', { class: 'toast item', style: { '--rc': rc } }, h('span', { class: 'bigico' }, img(itemIcon(id), 'ico')),
+      h('div', { class: 'ttxt' }, h('div', { class: 'ttitle' }, verb), h('div', { class: 'iname', style: { color: rc } }, def.name + (n > 1 ? ` ×${n}` : '')),
+        h('div', { class: 'irar' }, RARITY[def.rarity]?.name || '')));
+    this.toastEl.append(el);
+    this.toasts.push({ el, t: 4.2 });
+    while (this.toasts.length > 5) { const o2 = this.toasts.shift(); o2.el.remove(); }
+  }
+  loot(name, n, color, icon) {
     const last = this.lootRows[this.lootRows.length - 1];
-    if (last && last.name === name && last.t > 0.6) { last.n += n; last.t = 2.4; last.el.lastChild.textContent = `+${last.n}`; return; }
-    const el = h('div', { class: 'loot' }, h('span', { style: { color } }, name), h('b', null, `+${n}`));
+    if (last && last.name === name && last.t > 0.6) {
+      last.n += n; last.t = 2.6; last.num.textContent = `+${last.n}`;
+      last.num.classList.remove('bump'); void last.num.offsetWidth; last.num.classList.add('bump');
+      return;
+    }
+    const src = icon === 'gold' ? goldIcon() : MATERIALS[icon] ? matIcon(icon) : ITEMS[icon] ? itemIcon(icon) : null;
+    const num = h('b', { class: 'bump' }, `+${n}`);
+    const el = h('div', { class: 'loot', style: { '--lc': color } }, src ? h('span', { class: 'lico' }, img(src, 'ico')) : null, h('span', { class: 'lname' }, name), num);
     this.lootEl.append(el);
-    this.lootRows.push({ el, name, n, t: 2.4 });
-    while (this.lootRows.length > 6) this.lootRows.shift().el.remove();
+    this.lootRows.push({ el, name, n, num, t: 2.6 });
+    while (this.lootRows.length > 5) this.lootRows.shift().el.remove();
+  }
+  // Indicação de interação sobre o mundo (coordenadas de tela do jogo → UI 2×).
+  setPrompt(target, sx, sy, key, label) {
+    if (!target || this.game.mode !== 'play' || this.dlg) {
+      if (this._promptOn) { this._promptOn = false; this.promptEl.classList.add('hidden'); }
+      return;
+    }
+    if (!this._promptOn || this._promptTarget !== target) {
+      this._promptOn = true; this._promptTarget = target;
+      this.promptEl.classList.remove('hidden', 'pop'); void this.promptEl.offsetWidth; this.promptEl.classList.add('pop');
+    }
+    if (this.promptKey.textContent !== key) { this.promptKey.textContent = key; this.promptKey.classList.toggle('pad', input.lastDevice === 'gamepad'); }
+    if (this.promptLbl.textContent !== label) this.promptLbl.textContent = label;
+    this.promptEl.style.transform = `translate(${Math.round(sx * 2)}px, ${Math.round(sy * 2)}px)`;
   }
   updateToasts(dt) {
     for (const t of this.toasts) { t.t -= dt; if (t.t < 0.4) t.el.style.opacity = Math.max(0, t.t / 0.4); }

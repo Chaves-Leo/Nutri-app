@@ -566,7 +566,7 @@ function buyRow(ui, p, shopId, e, rebuild, show) {
     if (!e.available) { audio.play('deny'); ui.toast(e.req?.level ? `Requer nível ${e.req.level}.` : 'Disponível mais adiante na história.', 'warn'); return; }
     const stack = e.isMat ? 99 : e.def.stack || 1;
     const qtys = stack > 1 ? [1, 5, 10].filter((q) => q <= stack) : [1];
-    const doBuy = (q) => { const r = buy(p, shopId, e.index, q); if (r.ok) { audio.play('coin'); ui.toast(`Comprado: ${name}${q > 1 ? ' ×' + q : ''} (−${e.price * q} ouro)`, 'loot'); g_refresh(ui); rebuild(); } else { audio.play('deny'); ui.toast(r.reason, 'warn'); } };
+    const doBuy = (q) => { const r = buy(p, shopId, e.index, q); if (r.ok) { audio.play('coin'); if (e.isMat) ui.toast(`${name} ×${q} (−${e.price * q} ouro)`, 'loot', { title: 'Comprado', icon: matIcon(e.entry.mat) }); else ui.itemToast(e.entry.item, q, `Comprado · −${e.price * q} ouro`); g_refresh(ui); rebuild(); } else { audio.play('deny'); ui.toast(r.reason, 'warn'); } };
     if (qtys.length > 1) choiceScreen(ui, `Comprar ${name}? (${e.price} ouro cada · você tem ${p.gold})`, qtys.map((q) => [`×${q} — ${e.price * q} ouro`, () => doBuy(q), p.gold < e.price * q]));
     else confirmScreen(ui, `Comprar ${name} por ${e.price} ouro? (você tem ${p.gold})`, () => doBuy(1));
   } }, img(icon), h('b', { style: { color: e.isMat ? e.def.color : rarityColor(e.def) } }, name), h('span', { class: 'sl' }, `possui ${owned}`), h('span', { class: 'price' + (p.gold >= e.price ? '' : ' no') }, img(goldIcon()), String(e.price)));
@@ -636,7 +636,7 @@ export function forgeScreen(ui, smithId) {
         if (!s2.ok) { audio.play('deny'); ui.toast(s2.reasons[0], 'warn'); return; }
         confirmScreen(ui, `Forjar ${def.name}${s2.qty > 1 ? ' ×' + s2.qty : ''}? Os materiais abaixo serão consumidos:`, () => {
           const r = craft(p, rid);
-          if (r.ok) { audio.play('craft'); ui.toast(`Forjado: ${def.name}`, 'loot'); g.saveNow(true); } else { audio.play('deny'); ui.toast((r.reasons || ['Falhou.'])[0], 'warn'); }
+          if (r.ok) { audio.play('craft'); ui.itemToast(RECIPES[rid].result, s2.qty || 1, 'Forjado'); g.saveNow(true); } else { audio.play('deny'); ui.toast((r.reasons || ['Falhou.'])[0], 'warn'); }
           rebuild();
         }, { details: costList(p, s2.cost) });
       }, { key: 'docraft', disabled: !s.ok })));
@@ -656,7 +656,7 @@ export function forgeScreen(ui, smithId) {
           if (!s2.ok) { audio.play('deny'); ui.toast(s2.reasons[0], 'warn'); return; }
           confirmScreen(ui, `Melhorar ${itemName(inst)} para +${s2.to}? Serão consumidos:`, () => {
             const r = upgrade(p, inst.uid, cap);
-            if (r.ok) { audio.play('craft'); ui.toast(`${itemName(inst)} melhorado!`, 'loot'); g.player.refreshStats(); g.saveNow(true); } else { audio.play('deny'); ui.toast(r.reasons[0], 'warn'); }
+            if (r.ok) { audio.play('craft'); ui.itemToast(inst.id, 1, `Melhorado para +${inst.lvl}`); g.player.refreshStats(); g.saveNow(true); } else { audio.play('deny'); ui.toast(r.reasons[0], 'warn'); }
             rebuild();
           }, { details: costList(p, s2.cost) });
         }, { key: 'doup', disabled: !s.ok }))]);

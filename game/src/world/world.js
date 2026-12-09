@@ -328,16 +328,9 @@ export class World {
       drawText(ctx, tx.text, Math.round(tx.x - cx - textWidth(tx.text, s) / 2), Math.round(tx.y - cy), tx.color, s);
       ctx.globalAlpha = 1;
     }
-    // indicação de interação
+    // indicação de interação (desenhada pela interface, acima do canvas)
     const ni = this.nearInteract;
-    if (ni && ni.prompt) {
-      const label = ni.prompt.toUpperCase();
-      const w = textWidth(label) + 18, x = Math.round(ni.cx - cx - w / 2), y = Math.round(ni.y - cy - 14);
-      ctx.fillStyle = 'rgba(10,8,14,0.8)'; ctx.fillRect(x, y, w, 9);
-      ctx.fillStyle = '#e0c070'; ctx.fillRect(x + 2, y + 2, 7, 5);
-      drawText(ctx, this.game.keyHint('interact'), x + 3, y + 2, '#1a1408', 1, null);
-      drawText(ctx, label, x + 12, y + 2, '#f0e6d0');
-    }
+    this.game.ui.setPrompt(ni && ni.prompt ? ni : null, ni ? ni.cx - cx : 0, ni ? ni.y - cy - 4 : 0, this.game.keyHint('interact'), ni?.prompt || '');
   }
 
   drawEnemyBar(ctx, e, cx, cy) {
