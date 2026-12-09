@@ -17,12 +17,14 @@ export const RARITY = {
   lendário: { name: 'Lendário', color: '#ffb030' },
 };
 
-export const SLOTS = { weapon: 'Arma', armor: 'Armadura', trinket: 'Amuleto' };
+export const SLOTS = { weapon: 'Arma', helmet: 'Capacete', armor: 'Colete', trinket: 'Amuleto' };
+export const SLOT_ORDER = ['weapon', 'helmet', 'armor', 'trinket'];
 
 // stats possíveis: atk, mag, def, maxHp, crit, critDmg, spd, resMax
-// visual: alterações de aparência quando equipado
+// visual (armas) / look (capacetes e coletes): o que muda no desenho do personagem quando equipado
 const W = (o) => ({ type: 'weapon', slot: 'weapon', stack: 1, ...o });
 const A = (o) => ({ type: 'armor', slot: 'armor', stack: 1, ...o });
+const H = (o) => ({ type: 'helmet', slot: 'helmet', stack: 1, ...o });
 const T = (o) => ({ type: 'trinket', slot: 'trinket', stack: 1, ...o });
 
 export const ITEMS = {
@@ -34,8 +36,10 @@ export const ITEMS = {
   w_drakmor_hammer: W({ name: 'Martelo de Drakmor', classes: ['warrior'], tier: 3, rarity: 'raro', stats: { atk: 30, def: 4 }, value: 650, visual: { weapon: 'club', wood: '#5a5a66' }, desc: 'Cabeça de pedra-viva incrustada de diamantes.' }),
   w_abyss_edge: W({ name: 'Gume do Abismo', classes: ['warrior'], tier: 4, rarity: 'épico', stats: { atk: 42, crit: 0.05 }, value: 1300, visual: { weapon: 'greatsword', steel: '#ff7a3a' }, effects: { burnChance: 0.2 }, desc: 'Ainda brilha com o calor da Forja. Pode incendiar inimigos.' }),
   w_vibrant_executioner: W({ name: 'Executora Vibrante', classes: ['warrior'], tier: 5, rarity: 'lendário', stats: { atk: 58, maxHp: 40, def: 6 }, value: 2600, visual: { weapon: 'greatsword', steel: '#c890ff' }, desc: 'A lâmina canta quando um Alto está perto.' }),
-  a_guard_mail: A({ name: 'Cota da Guarda', classes: ['warrior'], tier: 0, rarity: 'comum', stats: { def: 4, maxHp: 10 }, value: 20, desc: 'Malha de anéis enferrujada.' }),
-  a_iron_plate: A({ name: 'Placas de Ferro', classes: ['warrior'], tier: 2, rarity: 'incomum', stats: { def: 10, maxHp: 30 }, value: 200, desc: 'Pesada, mas segura.' }),
+  a_guard_mail: A({ name: 'Cota da Guarda', classes: ['warrior'], tier: 0, rarity: 'comum', stats: { def: 4, maxHp: 10 }, value: 20, look: { body: '#6a707c', chest: '#a8aeb8', shoulder: '#9aa0aa', arm: '#5a606c', cape: '#8a1c1c' }, desc: 'Malha de anéis enferrujada.' }),
+  h_guard_helm: H({ name: 'Elmo da Guarda', classes: ['warrior'], tier: 0, rarity: 'comum', stats: { def: 2 }, value: 20, look: { head: 'helm', helm: '#8a909a', plume: '#a82020' }, desc: 'Amassado em três lugares. Ainda serve.' }),
+  h_iron_greathelm: H({ name: 'Elmo Fechado de Ferro', classes: ['warrior'], tier: 2, rarity: 'incomum', stats: { def: 6, maxHp: 15 }, value: 170, look: { head: 'helm', helm: '#c4cad4', plume: '#d8b040' }, desc: 'Visão estreita, cabeça inteira.' }),
+  a_iron_plate: A({ name: 'Placas de Ferro', classes: ['warrior'], tier: 2, rarity: 'incomum', stats: { def: 10, maxHp: 30 }, value: 200, look: { body: '#7a808e', chest: '#d4dae4', shoulder: '#c4ccd8', arm: '#6a7080', cape: '#1c3a6a', armor: true }, desc: 'Pesada, mas segura.' }),
 
   // ---------------- Mago ----------------
   w_ash_staff: W({ name: 'Cajado de Freixo', classes: ['mage'], tier: 0, rarity: 'comum', stats: { mag: 6 }, value: 20, desc: 'Um galho com uma brasa presa na ponta.' }),
@@ -45,8 +49,10 @@ export const ITEMS = {
   w_crystal_scepter: W({ name: 'Cetro de Cristal', classes: ['mage'], tier: 3, rarity: 'raro', stats: { mag: 31, resMax: 20 }, value: 650, visual: { glow: '#9af0ff' }, desc: 'Diamante lapidado em lente.' }),
   w_infernal_staff: W({ name: 'Cajado Infernal', classes: ['mage'], tier: 4, rarity: 'épico', stats: { mag: 44, crit: 0.05 }, value: 1300, visual: { glow: '#ff4a1a' }, effects: { burnChance: 0.25 }, desc: 'Arde sem consumir-se.' }),
   w_star_of_altos: W({ name: 'Estrela dos Altos', classes: ['mage'], tier: 5, rarity: 'lendário', stats: { mag: 60, resMax: 40, maxHp: 20 }, value: 2600, visual: { glow: '#d090ff' }, desc: 'Um pedaço de céu antigo.' }),
-  a_ember_robe: A({ name: 'Manto de Brasas', classes: ['mage'], tier: 0, rarity: 'comum', stats: { def: 2, resMax: 10 }, value: 20, desc: 'Barra chamuscada de tanto treinar.' }),
-  a_scholar_robe: A({ name: 'Veste do Erudito', classes: ['mage'], tier: 2, rarity: 'incomum', stats: { def: 5, mag: 4, resMax: 20 }, value: 200, desc: 'Bordada com runas de foco.' }),
+  a_ember_robe: A({ name: 'Manto de Brasas', classes: ['mage'], tier: 0, rarity: 'comum', stats: { def: 2, resMax: 10 }, value: 20, look: { body: '#5a2a6e', robe: '#40205a', arm: '#5a2a6e', chest: '#c09a40' }, desc: 'Barra chamuscada de tanto treinar.' }),
+  h_ember_hood: H({ name: 'Capuz de Brasas', classes: ['mage'], tier: 0, rarity: 'comum', stats: { def: 1, resMax: 5 }, value: 20, look: { head: 'hood', hood: '#40205a', eye: '#ffb040' }, desc: 'Cheira a fumaça e a livros velhos.' }),
+  h_scholar_hood: H({ name: 'Capuz do Erudito', classes: ['mage'], tier: 2, rarity: 'incomum', stats: { def: 3, mag: 3, resMax: 10 }, value: 170, look: { head: 'hood', hood: '#1e2a52', eye: '#7ad8ff' }, desc: 'O forro tem fórmulas costuradas.' }),
+  a_scholar_robe: A({ name: 'Veste do Erudito', classes: ['mage'], tier: 2, rarity: 'incomum', stats: { def: 5, mag: 4, resMax: 20 }, value: 200, look: { body: '#2a3a6a', robe: '#1e2a52', arm: '#2a3a6a', chest: '#d8b860', trim: '#d8b860' }, desc: 'Bordada com runas de foco.' }),
 
   // ---------------- Arqueiro ----------------
   w_ash_bow: W({ name: 'Arco de Freixo', classes: ['archer'], tier: 0, rarity: 'comum', stats: { atk: 6 }, value: 20, desc: 'Simples e confiável.' }),
@@ -56,8 +62,10 @@ export const ITEMS = {
   w_diamond_bow: W({ name: 'Arco Diamantino', classes: ['archer'], tier: 3, rarity: 'raro', stats: { atk: 29, crit: 0.06 }, value: 650, visual: { wood: '#8ae0f0' }, desc: 'A corda vibra em nota pura.' }),
   w_cinder_bow: W({ name: 'Arco das Cinzas', classes: ['archer'], tier: 4, rarity: 'épico', stats: { atk: 41, crit: 0.08 }, value: 1300, visual: { wood: '#c04a20' }, effects: { burnChance: 0.2 }, desc: 'Flechas saem em brasa.' }),
   w_skyrender: W({ name: 'Rasga-Céus', classes: ['archer'], tier: 5, rarity: 'lendário', stats: { atk: 56, crit: 0.1, spd: 0.05 }, value: 2600, visual: { wood: '#b080ff' }, desc: 'Dizem que derrubou um Alto em voo.' }),
-  a_scout_leather: A({ name: 'Couro de Batedor', classes: ['archer', 'assassin'], tier: 0, rarity: 'comum', stats: { def: 3, maxHp: 5 }, value: 20, desc: 'Leve e silencioso.' }),
-  a_hunter_leather: A({ name: 'Couro de Caçador', classes: ['archer'], tier: 2, rarity: 'incomum', stats: { def: 7, crit: 0.03, maxHp: 15 }, value: 200, desc: 'Reforços de ferro nos ombros.' }),
+  a_scout_leather: A({ name: 'Couro de Batedor', classes: ['archer', 'assassin'], tier: 0, rarity: 'comum', stats: { def: 3, maxHp: 5 }, value: 20, look: { body: '#4e5e32', arm: '#3e4c28', chest: '#8a7a4a', cape: '#2a3c22' }, desc: 'Leve e silencioso.' }),
+  h_scout_hood: H({ name: 'Capuz de Batedor', classes: ['archer'], tier: 0, rarity: 'comum', stats: { def: 1, crit: 0.01 }, value: 20, look: { head: 'hood', hood: '#30502c' }, desc: 'Verde-musgo. Some entre as árvores.' }),
+  h_hunter_hood: H({ name: 'Capuz de Caçador', classes: ['archer'], tier: 2, rarity: 'incomum', stats: { def: 4, crit: 0.03 }, value: 170, look: { head: 'hood', hood: '#5a3a22', mask: '#3a2a1a' }, desc: 'Couro curtido, com máscara contra o vento.' }),
+  a_hunter_leather: A({ name: 'Couro de Caçador', classes: ['archer'], tier: 2, rarity: 'incomum', stats: { def: 7, crit: 0.03, maxHp: 15 }, value: 200, look: { body: '#5a4028', arm: '#4a3420', chest: '#9a7a48', shoulder: '#80848c', cape: '#3a2a1a' }, desc: 'Reforços de ferro nos ombros.' }),
 
   // ---------------- Assassino ----------------
   w_tide_daggers: W({ name: 'Adagas da Maré', classes: ['assassin'], tier: 0, rarity: 'comum', stats: { atk: 5, crit: 0.02 }, value: 20, desc: 'Duas lâminas curtas de pescador.' }),
@@ -67,11 +75,14 @@ export const ITEMS = {
   w_diamond_fangs: W({ name: 'Presas Diamantinas', classes: ['assassin'], tier: 3, rarity: 'raro', stats: { atk: 27, crit: 0.07 }, value: 650, visual: { steel: '#9af0ff' }, desc: 'Cortam pedra.' }),
   w_ember_fangs: W({ name: 'Presas de Brasa', classes: ['assassin'], tier: 4, rarity: 'épico', stats: { atk: 38, crit: 0.08, critDmg: 0.2 }, value: 1300, visual: { steel: '#ff7a3a' }, effects: { burnChance: 0.2 }, desc: 'Cauterizam o corte que abrem.' }),
   w_void_fangs: W({ name: 'Presas do Vazio', classes: ['assassin'], tier: 5, rarity: 'lendário', stats: { atk: 52, crit: 0.12, critDmg: 0.4 }, value: 2600, visual: { steel: '#b070ff' }, desc: 'Não refletem luz alguma.' }),
-  a_shadow_garb: A({ name: 'Traje das Sombras', classes: ['assassin'], tier: 0, rarity: 'comum', stats: { def: 2, crit: 0.02 }, value: 20, desc: 'Tecido escuro, costuras abafadas.' }),
-  a_night_leather: A({ name: 'Couro Noturno', classes: ['assassin'], tier: 2, rarity: 'incomum', stats: { def: 6, crit: 0.04, spd: 0.04 }, value: 200, desc: 'Absorve a luz das lanternas.' }),
+  a_shadow_garb: A({ name: 'Traje das Sombras', classes: ['assassin'], tier: 0, rarity: 'comum', stats: { def: 2, crit: 0.02 }, value: 20, look: { body: '#2c2634', arm: '#24202c', cape: '#4a1430' }, desc: 'Tecido escuro, costuras abafadas.' }),
+  h_shadow_hood: H({ name: 'Capuz das Sombras', classes: ['assassin'], tier: 0, rarity: 'comum', stats: { def: 1, crit: 0.01 }, value: 20, look: { head: 'hood', hood: '#1c1a24', mask: '#3a1830', eye: '#ff4060' }, desc: 'Só os olhos ficam de fora.' }),
+  h_night_cowl: H({ name: 'Capuz Noturno', classes: ['assassin'], tier: 2, rarity: 'incomum', stats: { def: 3, crit: 0.03, critDmg: 0.1 }, value: 170, look: { head: 'hood', hood: '#101622', mask: '#202838', eye: '#7af0ff' }, desc: 'Tingido com tinta de lula.' }),
+  a_night_leather: A({ name: 'Couro Noturno', classes: ['assassin'], tier: 2, rarity: 'incomum', stats: { def: 6, crit: 0.04, spd: 0.04 }, value: 200, look: { body: '#1c2230', arm: '#161a26', chest: '#3a4458', shoulder: '#2a3242', cape: '#141a2a' }, desc: 'Absorve a luz das lanternas.' }),
 
   // ---------------- Comuns a todas as classes ----------------
-  a_padded_coat: A({ name: 'Gibão Acolchoado', classes: null, tier: 1, rarity: 'comum', stats: { def: 4, maxHp: 12 }, value: 70, desc: 'Qualquer um veste. Ninguém fica bonito.' }),
+  a_padded_coat: A({ name: 'Gibão Acolchoado', classes: null, tier: 1, rarity: 'comum', stats: { def: 4, maxHp: 12 }, value: 70, look: { body: '#7a6a4a', arm: '#6a5a3a', chest: '#a89060' }, desc: 'Qualquer um veste. Ninguém fica bonito.' }),
+  h_leather_cap: H({ name: 'Elmo de Couro', classes: null, tier: 1, rarity: 'comum', stats: { def: 2, maxHp: 6 }, value: 45, look: { head: 'cap', helm: '#7a5a38' }, desc: 'Couro fervido e rebites. Melhor que nada.' }),
   t_lantern_charm: T({ name: 'Amuleto da Lanterna', classes: null, tier: 1, rarity: 'comum', stats: { maxHp: 15 }, value: 80, desc: 'Um caco de vidro do farol, ainda morno.' }),
   t_iron_ring: T({ name: 'Anel de Ferro', classes: null, tier: 1, rarity: 'comum', stats: { def: 3, atk: 2, mag: 2 }, value: 90, desc: 'Grosso e sem adornos.' }),
   t_jailer_link: T({ name: 'Elo do Carcereiro', classes: null, tier: 2, rarity: 'raro', stats: { maxHp: 30, def: 4 }, value: 300, effects: { thorns: 0.15 }, desc: 'Um elo da corrente de Grael. Devolve 15% do dano corpo a corpo recebido.' }),
@@ -89,5 +100,5 @@ export const ITEMS = {
 };
 
 export function itemDef(id) { return ITEMS[id] || null; }
-export function isEquipment(def) { return !!def && (def.type === 'weapon' || def.type === 'armor' || def.type === 'trinket'); }
+export function isEquipment(def) { return !!def && (def.type === 'weapon' || def.type === 'helmet' || def.type === 'armor' || def.type === 'trinket'); }
 export function canClassUse(def, classId) { return !!def && (!def.classes || def.classes.includes(classId)); }

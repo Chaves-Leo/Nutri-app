@@ -9,7 +9,7 @@ import { input } from '../core/input.js';
 import { bus } from '../core/events.js';
 import { audio } from '../core/audio.js';
 import { computeStats } from '../systems/stats.js';
-import { findInst, countItem, removeById } from '../systems/inventory.js';
+import { countItem, removeById, equipVisuals } from '../systems/inventory.js';
 import { approach, clamp } from '../core/math.js';
 
 const RUN = 118, JUMP = 395, AIR_JUMP = 350;
@@ -45,9 +45,7 @@ export class Player extends Actor {
     if (full) this.hp = this.profile.hp ? Math.min(this.profile.hp, this.maxHp) : this.maxHp;
     this.hp = Math.min(this.hp, this.maxHp);
     if (this.res > this.resMax) this.res = this.resMax;
-    const winst = this.profile.equipment.weapon ? findInst(this.profile, this.profile.equipment.weapon) : null;
-    const visual = winst ? ITEMS[winst.id].visual : null;
-    this.sprite = getSprite(classSpriteSpec(this.profile.classId, visual));
+    this.sprite = getSprite(classSpriteSpec(this.profile.classId, equipVisuals(this.profile)));
   }
 
   get resource() { return this.cls.resource; }
@@ -62,6 +60,7 @@ export class Player extends Actor {
     this.inCombatT -= dt;
     this.superArmor = this.hasBuff('titan') || (this.state === 'attack' && this.attack?.def.superArmor && this.attack.phase < 2);
     this.updateResource(dt);
+    this.updateJumpTimers(dt);
     if (this.regenBuff) { this.regenBuff.t -= dt; this.heal(this.maxHp * 0.01 * dt * 3); if (this.regenBuff.t <= 0) this.regenBuff = null; }
     if (this.hidden > 0) this.hidden -= dt;
     for (const a of this.afterimages) a.t -= dt;
@@ -74,9 +73,9 @@ export class Player extends Actor {
     switch (this.state) {
       case 'move': this.updateMove(dt, world); break;
       case 'attack': case 'skill': this.updateAttack(dt, world); break;
-      case 'dodge': this.updateDodge(dt, world); break;
+      case 'dodge': if (this.tryJump(world)) { this.vx *= 0.8; this.setState('move'); break; } this.updateDodge(dt, world); break;
       case 'block': this.updateBlock(dt, world); break;
-      case 'hurt': this.vx = approach(this.vx, 0, 500 * dt); if (this.stateT > 0.3) this.setState('move'); break;
+      case 'hurt': this.vx = approach(this.vx, 0, 500 * dt); if (this.stateT > 0.14 && this.tryJump(world)) { this.setState('move'); break; } if (this.stateT > 0.3) this.setState('move'); break;
       case 'gather': this.updateGather(dt, world); break;
       default: this.setState('move');
     }
@@ -106,25 +105,37 @@ export class Player extends Actor {
     const accel = this.onGround ? 1700 : 1100;
     this.vx = approach(this.vx, ax * spd, accel * dt);
     if (ax !== 0) this.facing = ax;
-    this.handleJump(dt, world);
+    this.tryJump(world);
     if (this.tryActions(world)) return;
   }
 
-  handleJump(dt, world) {
+  // Tempo de "coyote", pulos restantes e altura variável: roda em todo quadro, em qualquer estado.
+  updateJumpTimers(dt) {
     if (this.onGround) { this.coyote = 0.1; this.jumpsLeft = this.cls.jumps; }
     else if (this.coyote > 0) { this.coyote -= dt; if (this.coyote <= 0) this.jumpsLeft = Math.min(this.jumpsLeft, this.cls.jumps - 1); }
-    if (input.pressed('jump', 0.12)) {
-      if (input.isDown('down') && this.onGround && this.groundType === T_ONEWAY) { this.dropTimer = 0.25; this.vy = 40; this.onGround = false; return; }
-      if (this.coyote > 0 && !this.rooted) {
-        this.vy = -JUMP; this.coyote = 0; this.jumpsLeft = this.cls.jumps - 1; this.jumpHeld = true; this.onGround = false;
-        bus.emit('jump', { x: this.cx, y: this.feetY });
-      } else if (this.jumpsLeft > 0 && !this.onGround && !this.rooted) {
-        this.vy = -AIR_JUMP; this.jumpsLeft--; this.jumpHeld = true;
-        bus.emit('jump', { x: this.cx, y: this.feetY, air: true });
-      }
-    }
     if (this.jumpHeld && !input.isDown('jump') && this.vy < -140) { this.vy = -140; this.jumpHeld = false; }
     if (this.vy >= 0) this.jumpHeld = false;
+  }
+
+  // Tenta pular agora. A pressão fica no buffer por 0,12 s: apertar um pouco antes de tocar o chão também vale.
+  tryJump(world) {
+    if (this.rooted || !input.peek('jump', 0.12)) return false;
+    if (input.isDown('down') && this.onGround && this.groundType === T_ONEWAY) {
+      input.consume('jump'); this.dropTimer = 0.25; this.vy = 40; this.onGround = false; return true;
+    }
+    if (this.coyote > 0) {
+      input.consume('jump');
+      this.vy = -JUMP; this.coyote = 0; this.jumpsLeft = this.cls.jumps - 1; this.jumpHeld = true; this.onGround = false;
+      bus.emit('jump', { x: this.cx, y: this.feetY });
+      return true;
+    }
+    if (this.jumpsLeft > 0 && !this.onGround) {
+      input.consume('jump');
+      this.vy = -AIR_JUMP; this.jumpsLeft--; this.jumpHeld = true;
+      bus.emit('jump', { x: this.cx, y: this.feetY, air: true });
+      return true;
+    }
+    return false;
   }
 
   tryActions(world) {
@@ -148,8 +159,42 @@ export class Player extends Actor {
     return true;
   }
 
+  // --------------------------- Mira (mouse / analógico direito) ----------
+  isRanged(def) { return !!def.proj || def.type === 'projectile' || def.type === 'aoe' || def.type === 'rain'; }
+
+  // Ângulo (rad) de (ox, oy) até a mira, compensando a queda de projéteis com gravidade; null sem mira ativa.
+  aimAngle(world, ox, oy, g = 0, speed = 300) {
+    const mode = input.aimMode();
+    if (mode === 'stick') return Math.atan2(input.stick.y, input.stick.x);
+    if (mode !== 'mouse') return null;
+    const dx = world.camera.x + input.mouse.x - ox;
+    let dy = world.camera.y + input.mouse.y - oy;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 4) return null;
+    if (g) { const t = dist / speed; dy -= 0.5 * g * t * t; }
+    return Math.atan2(dy, dx);
+  }
+
+  // Ponto mirado no mundo (para magias de área); null sem mira ativa.
+  aimPoint(world) {
+    const mode = input.aimMode();
+    if (mode === 'stick') return { x: this.cx + input.stick.x * 90, y: this.cy + input.stick.y * 60 };
+    if (mode === 'mouse') return { x: world.camera.x + input.mouse.x, y: world.camera.y + input.mouse.y };
+    return null;
+  }
+
   beginAction(def, state, world, skillKey = null) {
     this.attack = { def, id: newAttackId(), t: 0, phase: 0, hitSet: new Set(), fired: false, skillKey, hit: this.makeHit(def, skillKey) };
+    if (this.isRanged(def)) {
+      const ang = this.aimAngle(world, this.cx, this.feetY + (def.proj?.oy ?? -18));
+      if (ang != null) {
+        const dx = Math.cos(ang);
+        if (Math.abs(dx) > 0.08) this.facing = Math.sign(dx);
+        this.attack.aimed = true;
+        // mirando bem para cima: usa a pose de disparo para o alto, se a classe tiver
+        if (def.proj && Math.sin(ang) < -0.7 && this.cls.attacks.up?.anim) this.attack.anim = this.cls.attacks.up.anim;
+      }
+    }
     this.state = state; this.stateT = 0;
     if (def.hover && this.vy > 0) this.vy *= 0.2;
     if (this.onGround) this.vx *= 0.3;
@@ -196,6 +241,8 @@ export class Player extends Actor {
     const a = this.attack;
     if (!a) return this.setState('move');
     const d = a.def;
+    // Pulo cancela golpes a qualquer momento; habilidades, só depois de soltas (o custo já foi pago).
+    if ((this.state === 'attack' || a.phase >= 1) && this.tryJump(world)) { this.setState('move'); return; }
     a.t += dt;
     // movimento durante ataque
     if (!(d.type === 'dash' && a.phase === 1)) this.vx = approach(this.vx, 0, (this.onGround ? 900 : 300) * dt);
@@ -249,13 +296,22 @@ export class Player extends Actor {
     let count = pd.count || 1;
     if (def === this.cls.attacks.l3 && this.stats.mods.volley) count = 3;
     const spread = pd.spread || 0;
+    const sp = pd.speed || 300;
+    const ox = this.cx + this.facing * (pd.ox || 10), oy = this.feetY + (pd.oy || -16);
+    const aim = this.attack?.aimed ? this.aimAngle(world, ox, oy, pd.gravity || 0, sp) : null;
     for (let i = 0; i < count; i++) {
       const off = count > 1 ? (i - (count - 1) / 2) * spread : 0;
-      const ang = ((pd.angle || 0) + off) * Math.PI / 180;
-      const sp = pd.speed || 300;
+      let vx, vy;
+      if (aim != null) {
+        const ang = aim + off * Math.PI / 180;
+        vx = Math.cos(ang) * sp; vy = Math.sin(ang) * sp;
+      } else {
+        const ang = ((pd.angle || 0) + off) * Math.PI / 180;
+        vx = Math.cos(ang) * sp * this.facing; vy = Math.sin(ang) * sp + (pd.vy || 0);
+      }
       world.addProjectile(new Projectile({
-        x: this.cx + this.facing * (pd.ox || 10), y: this.feetY + (pd.oy || -16),
-        w: pd.w, h: pd.h, vx: Math.cos(ang) * sp * this.facing, vy: Math.sin(ang) * sp + (pd.vy || 0),
+        x: ox, y: oy,
+        w: pd.w, h: pd.h, vx, vy,
         gravity: pd.gravity || 0, life: pd.life || 1, team: 'player', kind: pd.kind, pierce: pd.pierce || 0, explode: pd.explode || 0,
         hit: { ...hit, knock: pd.knock || hit.knock },
       }));
@@ -331,13 +387,17 @@ export class Player extends Actor {
       }
       case 'aoe': {
         const r = sk.radius * (1 + (sk.id === 'fireburst' ? m.fireRadius || 0 : 0));
-        const x = this.cx + this.facing * sk.at;
-        world.explode(x, this.cy, r, 'player', { ...a.hit, status: sk.status ? { ...sk.status } : a.hit.status }, sk.fx || 'fire');
+        let x = this.cx + this.facing * sk.at, y = this.cy;
+        const p = a.aimed && this.aimPoint(world);
+        if (p) { x = clamp(p.x, this.cx - sk.at * 1.7, this.cx + sk.at * 1.7); y = clamp(p.y, this.cy - 50, this.cy + 30); }
+        world.explode(x, y, r, 'player', { ...a.hit, status: sk.status ? { ...sk.status } : a.hit.status }, sk.fx || 'fire');
         break;
       }
       case 'rain': {
         const count = sk.count + (sk.id === 'storm' ? m.stormExtra || 0 : 0) + (sk.id === 'rain' ? m.rainExtra || 0 : 0);
-        const cx = this.cx + this.facing * sk.at;
+        let cx = this.cx + this.facing * sk.at;
+        const p = a.aimed && this.aimPoint(world);
+        if (p) cx = clamp(p.x, this.cx - sk.at * 2, this.cx + sk.at * 2);
         for (let i = 0; i < count; i++) {
           const x = cx + (Math.random() - 0.5) * sk.spread;
           world.schedule(i * sk.interval, () => {
@@ -421,7 +481,7 @@ export class Player extends Actor {
   updateBlock(dt, world) {
     const b = this.cls.block;
     this.vx = approach(this.vx, 0, 900 * dt);
-    this.handleJump(dt, world);
+    this.tryJump(world);
     if (b.drain) {
       this.res -= b.drain * dt;
       if (Math.floor(this.stateT * 20) % 2 === 0) world.particles.spawn({ x: this.cx + (Math.random() - 0.5) * 30, y: this.cy + (Math.random() - 0.5) * 34, vx: 0, vy: -20, life: 0.4, color: '#7ab0ff', add: true });
@@ -486,7 +546,7 @@ export class Player extends Actor {
   updateGather(dt, world) {
     this.vx = 0;
     if (Math.floor(this.stateT * 6) !== Math.floor((this.stateT - dt) * 6)) { audio.play('gather'); world.particles.burst(this.gatherNode.cx, this.gatherNode.cy, 3, { speed: 60, color: this.gatherNode.color, life: 0.3, g: 300 }); }
-    if (input.axisX() !== 0 || input.pressed('dodge', 0.05, false)) { this.setState('move'); return; }
+    if (input.axisX() !== 0 || input.pressed('dodge', 0.05, false) || this.tryJump(world)) { this.setState('move'); return; }
     if (this.stateT >= 0.7) { world.harvest(this.gatherNode); this.setState('move'); }
   }
 
@@ -607,7 +667,7 @@ export class Player extends Actor {
       case 'attack': case 'skill': {
         const d = a.def;
         const dur = a.phase === 0 ? d.startup : a.phase === 1 ? d.active : d.recovery;
-        return [d.anim, { phase: a.phase, progress: a.t / Math.max(0.001, dur) }];
+        return [a.anim || d.anim, { phase: a.phase, progress: a.t / Math.max(0.001, dur) }];
       }
       default:
         if (!this.onGround) return [this.vy < 0 ? 'jump' : 'fall', { time: this.stateT }];

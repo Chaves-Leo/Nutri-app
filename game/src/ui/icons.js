@@ -1,5 +1,5 @@
 // Ícones procedurais (pixel art) para itens, materiais e habilidades. Cacheados como data URL.
-import { makeCanvas, px, thickLine, disc, outline, poly } from '../gfx/pixel.js';
+import { makeCanvas, px, thickLine, disc, outline, poly, shade } from '../gfx/pixel.js';
 import { ITEMS, MATERIALS, RARITY } from '../data/items.js';
 
 const cache = new Map();
@@ -47,8 +47,30 @@ export function itemIcon(id) {
       const col = { steel: v.steel || '#c8ccd4', guard: '#a08040', grip: '#4a3020', glow: v.glow || '#ffb040', wood: v.wood || '#8a5a2a', off: v.offColor || '#4a3a2a' };
       (WEAPON_DRAW[kind] || WEAPON_DRAW.sword)(c, col);
     } else if (def.type === 'armor') {
-      poly(c, [[3, 3], [6, 2], [10, 2], [13, 3], [13, 8], [11, 14], [5, 14], [3, 8]], '#5a5a66');
-      px(c, 5, 4, 6, 8, rc); px(c, 7, 4, 2, 9, '#2a2a30');
+      const L = def.look || {};
+      const main = L.robe || L.body || '#5a5a66', acc = L.chest || rc, sh = L.shoulder;
+      poly(c, [[3, 3], [6, 2], [10, 2], [13, 3], [13, 8], [11, 14], [5, 14], [3, 8]], main);
+      px(c, 5, 4, 6, 8, acc); px(c, 7, 4, 2, 9, '#2a2a30'); px(c, 5, 4, 1, 3, '#ffffff40');
+      if (sh) { disc(c, 3.5, 4, 2.5, sh); disc(c, 12.5, 4, 2.5, sh); }
+      px(c, 5, 13, 6, 1, rc);
+    } else if (def.type === 'helmet') {
+      const L = def.look || {};
+      if (L.head === 'hood') {
+        const hood = L.hood || '#3a2a4a';
+        poly(c, [[8, 1], [14, 7], [13, 14], [3, 14], [2, 7]], hood);
+        disc(c, 8, 9, 3.5, '#0e0a10');
+        if (L.mask) px(c, 5, 10, 6, 3, L.mask);
+        px(c, 6, 8, 1, 1, L.eye || '#c8c0b0'); px(c, 9, 8, 1, 1, L.eye || '#c8c0b0');
+        px(c, 6, 2, 3, 1, '#ffffff30');
+      } else {
+        const m = L.helm || '#8a909a';
+        disc(c, 8, 8, 6, m); px(c, 2, 8, 12, 6, m);
+        if (L.head === 'cap') { px(c, 2, 10, 12, 4, '#00000000'); c.clearRect(2, 10, 12, 5); px(c, 2, 9, 12, 2, shade(m, -0.35)); }
+        else { px(c, 4, 8, 9, 2, '#0a0a10'); px(c, 8, 8, 1, 5, m); }
+        px(c, 5, 4, 3, 1, '#ffffff60');
+        if (L.plume) { disc(c, 5, 2, 2, L.plume); disc(c, 3, 3, 1.6, L.plume); }
+      }
+      px(c, 3, 14, 10, 1, rc);
     } else if (def.type === 'trinket') {
       c.strokeStyle = '#c8a040'; c.lineWidth = 2; c.beginPath(); c.arc(8, 9, 4, 0, Math.PI * 2); c.stroke();
       disc(c, 8, 4, 2.2, rc); thickLine(c, 3, 1, 8, 4, 1, '#8a7a5a'); thickLine(c, 13, 1, 8, 4, 1, '#8a7a5a');

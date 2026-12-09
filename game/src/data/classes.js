@@ -1,25 +1,25 @@
 // Definição das quatro classes: atributos, recurso, golpes, habilidades e aparência.
 import { attackAnim } from '../gfx/rig.js';
+import { ITEMS } from './items.js';
 
-// Hitboxes relativas ao pé do jogador: x para frente, y para cima (negativo).
+// Aparência base (sem capacete nem colete). Capacete e colete equipados sobrepõem estas cores
+// (campo "look" dos itens em items.js); a arma sobrepõe com o campo "visual".
 const warriorLook = {
-  skin: '#e0b090', head: 'helm', helm: '#8a909a', plume: '#a82020', body: '#6a707c', chest: '#a8aeb8',
-  shoulder: '#9aa0aa', arm: '#5a606c', legs: '#4a4048', boots: '#2a2228', cape: '#8a1c1c', belt: '#3a2a20',
+  skin: '#e0b090', hair: '#4a3020', beard: true, body: '#6a5440', arm: '#5a4636', legs: '#4a4048', boots: '#2a2228', belt: '#3a2a20',
   weapon: 'sword', steel: '#d6dce6', guard: '#b08a3a', wood: '#5a3a20', offhand: 'shield', shield: '#6a4a2a',
   shieldDark: '#3a2a18', shieldBoss: '#c8a050', bulk: 1.15,
 };
 const mageLook = {
-  skin: '#dcb49a', head: 'hood', hood: '#40205a', body: '#5a2a6e', robe: '#40205a', arm: '#5a2a6e', legs: '#2a1a30',
-  boots: '#22161e', weapon: 'staff', wood: '#4a3020', glow: '#ff8a2a', belt: '#c09a40', eye: '#ffb040', chest: '#c09a40',
+  skin: '#dcb49a', hair: '#9a9aa8', beard: '#aeaeb8', body: '#4a3a52', arm: '#4a3a52', legs: '#2a1a30',
+  boots: '#22161e', weapon: 'staff', wood: '#4a3020', glow: '#ff8a2a', belt: '#c09a40',
 };
 const archerLook = {
-  skin: '#e8c8a0', head: 'hood', hood: '#30502c', ears: true, body: '#4e5e32', arm: '#3e4c28', legs: '#3c3222',
-  boots: '#2a2018', weapon: 'bow', wood: '#8a6234', cape: '#2a3c22', belt: '#6a4a2a', chest: '#8a7a4a', arrow: '#e0c890',
+  skin: '#e8c8a0', hair: '#d8c070', ears: true, body: '#6a5a3a', arm: '#5a4a30', legs: '#3c3222',
+  boots: '#2a2018', weapon: 'bow', wood: '#8a6234', belt: '#6a4a2a', arrow: '#e0c890',
 };
 const assassinLook = {
-  skin: '#c8a088', head: 'hood', hood: '#1c1a24', mask: '#3a1830', body: '#2c2634', arm: '#24202c', legs: '#1e1a24',
-  boots: '#141018', weapon: 'dagger', offhand: 'dagger', steel: '#c0c8d8', guard: '#7a2a3a', cape: '#4a1430',
-  belt: '#5a2a3a', eye: '#ff4060',
+  skin: '#c8a088', hair: '#1a1418', body: '#3a3440', arm: '#2e2a36', legs: '#1e1a24',
+  boots: '#141018', weapon: 'dagger', offhand: 'dagger', steel: '#c0c8d8', guard: '#7a2a3a', belt: '#5a2a3a',
 };
 
 export const CLASSES = {
@@ -34,7 +34,7 @@ export const CLASSES = {
     jumps: 1,
     dodge: { type: 'roll', dur: 0.34, speed: 250, iframes: 0.24, cd: 0.35 },
     block: { type: 'shield', reduction: 0.85, front: true, parry: 0.16, drain: 0 },
-    startWeapon: 'w_recruit_sword', startArmor: 'a_guard_mail',
+    startWeapon: 'w_recruit_sword', startArmor: 'a_guard_mail', startHelmet: 'h_guard_helm',
     attacks: {
       l1: { anim: 'atk1', startup: 0.1, active: 0.08, recovery: 0.2, mult: 1.0, poise: 14, hb: { x: 4, y: -28, w: 28, h: 26 }, lunge: 70, next: 'l2', heavyNext: 'fin', knock: [110, -40], sfx: 'swing' },
       l2: { anim: 'atk2', startup: 0.08, active: 0.08, recovery: 0.2, mult: 1.05, poise: 14, hb: { x: 4, y: -34, w: 28, h: 32 }, lunge: 70, next: 'l3', heavyNext: 'fin', knock: [110, -60], sfx: 'swing' },
@@ -85,7 +85,7 @@ export const CLASSES = {
     jumps: 1,
     dodge: { type: 'blink', dist: 76, dur: 0.16, iframes: 0.24, cd: 0.55 },
     block: { type: 'barrier', reduction: 0.6, front: false, parry: 0, drain: 14, hitCost: 0.4 },
-    startWeapon: 'w_ash_staff', startArmor: 'a_ember_robe',
+    startWeapon: 'w_ash_staff', startArmor: 'a_ember_robe', startHelmet: 'h_ember_hood',
     attacks: {
       l1: { anim: 'atk1', startup: 0.1, active: 0.05, recovery: 0.2, mult: 0.85, poise: 8, proj: { kind: 'bolt', speed: 330, life: 0.7, w: 8, h: 6, ox: 14, oy: -19, element: 'arcane' }, next: 'l2', sfx: 'cast', magic: true },
       l2: { anim: 'atk2', startup: 0.08, active: 0.05, recovery: 0.2, mult: 0.85, poise: 8, proj: { kind: 'bolt', speed: 330, life: 0.7, w: 8, h: 6, ox: 14, oy: -17, element: 'arcane' }, next: 'l3', sfx: 'cast', magic: true },
@@ -132,7 +132,7 @@ export const CLASSES = {
     jumps: 2,
     dodge: { type: 'roll', dur: 0.36, speed: 285, iframes: 0.26, cd: 0.3 },
     block: null,
-    startWeapon: 'w_ash_bow', startArmor: 'a_scout_leather',
+    startWeapon: 'w_ash_bow', startArmor: 'a_scout_leather', startHelmet: 'h_scout_hood',
     attacks: {
       l1: { anim: 'shoot', startup: 0.1, active: 0.04, recovery: 0.16, mult: 0.8, poise: 6, proj: { kind: 'arrow', speed: 460, life: 0.75, w: 10, h: 3, ox: 12, oy: -18, gravity: 120 }, next: 'l2', sfx: 'arrow' },
       l2: { anim: 'shoot', startup: 0.08, active: 0.04, recovery: 0.16, mult: 0.8, poise: 6, proj: { kind: 'arrow', speed: 460, life: 0.75, w: 10, h: 3, ox: 12, oy: -18, gravity: 120 }, next: 'l3', sfx: 'arrow' },
@@ -178,7 +178,7 @@ export const CLASSES = {
     dodge: { type: 'dash', dur: 0.26, speed: 350, iframes: 0.3, cd: 0.25, passThrough: true, afterimage: true },
     block: null,
     backstab: 0.5,
-    startWeapon: 'w_tide_daggers', startArmor: 'a_shadow_garb',
+    startWeapon: 'w_tide_daggers', startArmor: 'a_shadow_garb', startHelmet: 'h_shadow_hood',
     attacks: {
       l1: { anim: 'atk1', startup: 0.06, active: 0.06, recovery: 0.12, mult: 0.7, poise: 8, hb: { x: 4, y: -26, w: 22, h: 20 }, lunge: 90, next: 'l2', heavyNext: 'heavy', knock: [60, -20], sfx: 'swing' },
       l2: { anim: 'atk2', startup: 0.05, active: 0.06, recovery: 0.12, mult: 0.7, poise: 8, hb: { x: 4, y: -26, w: 22, h: 20 }, lunge: 90, next: 'l3', heavyNext: 'heavy', knock: [60, -20], sfx: 'swing' },
@@ -220,10 +220,18 @@ export const CLASSES = {
 
 export const CLASS_ORDER = ['warrior', 'mage', 'archer', 'assassin'];
 
-export function classSpriteSpec(classId, weaponVisual) {
+// Visuais do equipamento inicial (tela de escolha de classe, retratos sem perfil).
+export function startVisuals(classId) {
   const c = CLASSES[classId];
-  const look = { ...c.look, ...(weaponVisual || {}) };
-  const key = 'pc_' + classId + (weaponVisual ? JSON.stringify(weaponVisual) : '');
+  return [ITEMS[c.startArmor]?.look, ITEMS[c.startHelmet]?.look].filter(Boolean);
+}
+
+// visuals: lista de sobreposições aplicadas em ordem (colete, capacete, arma).
+export function classSpriteSpec(classId, visuals = startVisuals(classId)) {
+  const c = CLASSES[classId];
+  const list = (Array.isArray(visuals) ? visuals : [visuals]).filter(Boolean);
+  const look = Object.assign({}, c.look, ...list);
+  const key = 'pc_' + classId + JSON.stringify(list);
   const g = c.base_pose;
   return { key, kind: 'humanoid', look, base: c.base_pose, anims: c.anims, genOpt: { aUF: g.aUF, aLF: g.aLF, aUB: g.aUB, armF: g.aUF, lean: (g.lean || 4) + 6 } };
 }

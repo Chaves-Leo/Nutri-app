@@ -173,3 +173,42 @@ test('dano: defesa reduz, mínimo 1, crítico multiplica', () => {
   const c = computeDamage({ power: 20, forceCrit: true, critDmg: 2, rng: r0 });
   assert.ok(Math.abs(c.dmg - 2 * a.dmg) <= 1);
 });
+
+test('capacete: slot próprio, entra nos atributos e no visual; save antigo recebe o capacete inicial', () => {
+  for (const c of CLASS_ORDER) {
+    const p = newProfile(c);
+    assert.ok(p.equipment.helmet, c);
+    const helm = inv.equippedDef(p, 'helmet');
+    assert.equal(helm.def.slot, 'helmet');
+    const vis = inv.equipVisuals(p);
+    assert.ok(vis.some((v) => v.head), 'visual do capacete presente: ' + c);
+    // sem capacete a defesa cai
+    const def0 = computeStats(p).def;
+    assert.ok(inv.unequip(p, 'helmet'));
+    assert.ok(computeStats(p).def < def0);
+    // save de versão anterior (sem a chave "helmet")
+    const raw = JSON.parse(JSON.stringify(newProfile(c)));
+    const hid = raw.equipment.helmet;
+    raw.items = raw.items.filter((i) => i.uid !== hid);
+    delete raw.equipment.helmet;
+    const { profile } = sanitizeProfile(raw);
+    assert.ok(profile.equipment.helmet, 'migração entrega capacete: ' + c);
+    assert.equal(inv.equippedDef(profile, 'helmet').def.slot, 'helmet');
+  }
+  // capacete de outra classe é recusado
+  const w = newProfile('warrior');
+  const r = inv.addItem(w, 'h_ember_hood');
+  assert.equal(inv.equip(w, r.uid).ok, false);
+});
+
+test('missões novas das casas: giver definido e objetivos de abate', () => {
+  const p = newProfile('archer');
+  quests.startQuest(p, 'side_cellar');
+  for (let i = 0; i < 5; i++) quests.notifyKill(p, 'rat');
+  assert.equal(p.quests.side_cellar.stage, 0);
+  quests.notifyKill(p, 'rat');
+  assert.equal(p.quests.side_cellar.stage, 1);
+  const ev = quests.talkTo(p, 'side_cellar', 'hilde');
+  assert.ok(ev.completed);
+  assert.ok(inv.countItem(p, 'c_big_potion') >= 1);
+});

@@ -279,6 +279,20 @@ function drawHead(ctx, look, c, s, P) {
     px(ctx, x + 0.3 * s, y - 0.6 * s, Math.ceil(1.6 * s), Math.ceil(1.6 * s), '#0a0808');
     px(ctx, x + 0.6 * s, y - 0.3 * s, 1, 1, look.eye || '#c0ff60');
     px(ctx, x - 1 * s, y + 1.6 * s, Math.ceil(3 * s), Math.max(1, Math.round(s)), shade(skin, -0.45));
+  } else if (kind === 'cap') {
+    // elmo aberto: rosto à mostra, calota com faixa e rebites
+    disc(ctx, x, y, r, skinD);
+    disc(ctx, x + 0.5, y - 0.3, r - 0.7, skin);
+    if (look.beard && look.hair) polyPx(ctx, [[x - 0.5 * s, y + 1 * s], [x + r + 0.5, y + 0.8 * s], [x + r * 0.4, y + r + 2 * s], [x - 0.8 * s, y + r]], look.beard === true ? look.hair : look.beard);
+    px(ctx, eyeAt[0], eyeAt[1], 1, Math.max(1, Math.round(1.2 * s)), '#16121a');
+    const cap = look.helm || '#7a5a38', capD = shade(cap, -0.38);
+    ctx.save(); ctx.beginPath(); ctx.rect(x - r - 4 * s, y - r - 5 * s, 2 * r + 8 * s, r + 4.3 * s); ctx.clip();
+    disc(ctx, x - 0.4 * s, y - 0.6 * s, r + 0.6 * s, capD);
+    disc(ctx, x - 0.8 * s, y - 1.1 * s, r - 0.2 * s, cap);
+    ctx.restore();
+    px(ctx, x - r - 0.6 * s, y - 0.8 * s, Math.ceil(2 * r + 1.4 * s), Math.max(1, Math.round(s)), capD);
+    px(ctx, x - r * 0.5, y - r * 0.75, 2, 1, shade(cap, 0.45));
+    px(ctx, x + r * 0.3, y - 0.8 * s, 1, 1, shade(cap, 0.55)); px(ctx, x - r * 0.4, y - 0.8 * s, 1, 1, shade(cap, 0.55));
   } else {
     // rosto: lado de trás na sombra, bochecha clara, orelha
     disc(ctx, x, y, r, skinD);

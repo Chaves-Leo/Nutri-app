@@ -1,4 +1,5 @@
 // Entrada: teclado, mouse e gamepad, com ações remapeáveis e buffer de comandos.
+import { VIEW_W, VIEW_H } from '../config.js';
 export const ACTIONS = [
   'left', 'right', 'up', 'down', 'jump', 'attack', 'heavy', 'dodge', 'block',
   'skill1', 'skill2', 'special', 'potion', 'item', 'interact', 'inventory', 'journal', 'pause',
@@ -54,6 +55,9 @@ export class Input {
     this.padAxisY = 0;
     this.enabled = true;
     this.lastDevice = 'keyboard';
+    // Mira: posição do mouse em coordenadas da tela lógica (480×270) e analógico direito.
+    this.mouse = { x: VIEW_W / 2, y: VIEW_H / 2, at: -99 };
+    this.stick = null;
     for (const a of ACTIONS) { this.actionDown[a] = false; this.pressAt[a] = -1; this.consumed[a] = true; }
   }
 
@@ -72,6 +76,16 @@ export class Input {
       this._codeDown('Mouse' + e.button);
     };
     const mu = (e) => this._codeUp('Mouse' + e.button);
+    const mm = (e) => {
+      const r = canvas.getBoundingClientRect();
+      if (!r.width) return;
+      this.mouse.x = (e.clientX - r.left) / r.width * VIEW_W;
+      this.mouse.y = (e.clientY - r.top) / r.height * VIEW_H;
+      this.mouse.at = this.time;
+      if (this.lastDevice === 'gamepad') this.lastDevice = 'keyboard';
+    };
+    target.addEventListener('mousemove', mm);
+    canvas.addEventListener('mousedown', mm);
     const blur = () => { for (const c of [...this.down]) this._codeUp(c); };
     target.addEventListener('keydown', kd);
     target.addEventListener('keyup', ku);
@@ -116,7 +130,10 @@ export class Input {
   _pollPad() {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     const pad = pads && [...pads].find((p) => p && p.connected);
-    if (!pad) { this.padAxisX = 0; this.padAxisY = 0; return; }
+    if (!pad) { this.padAxisX = 0; this.padAxisY = 0; this.stick = null; return; }
+    const rx = pad.axes[2] || 0, ry = pad.axes[3] || 0;
+    this.stick = Math.hypot(rx, ry) > 0.45 ? { x: rx, y: ry } : null;
+    if (this.stick) this.lastDevice = 'gamepad';
     const ax = pad.axes[0] || 0, ay = pad.axes[1] || 0;
     this.padAxisX = Math.abs(ax) > 0.3 ? ax : 0;
     this.padAxisY = Math.abs(ay) > 0.5 ? ay : 0;
@@ -146,6 +163,13 @@ export class Input {
   axisX() {
     if (!this.enabled) return 0;
     return (this.isDown('right') ? 1 : 0) - (this.isDown('left') ? 1 : 0);
+  }
+  // Mira ativa: analógico direito inclinado, ou mouse mexido/clicado nos últimos 4 s.
+  aimMode() {
+    if (!this.enabled) return null;
+    if (this.stick) return 'stick';
+    if (this.lastDevice !== 'gamepad' && this.time - this.mouse.at < 4) return 'mouse';
+    return null;
   }
   onAction(fn) { this.listeners.push(fn); return () => { this.listeners = this.listeners.filter((f) => f !== fn); }; }
 

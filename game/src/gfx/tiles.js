@@ -5,6 +5,7 @@ import { makeCanvas, px, shade, mix, poly, disc, thickLine, ellipse } from './pi
 import { mulberry32, hashStr } from '../core/math.js';
 import { Raster } from './raster.js';
 import { fbm, rampPick, hash01 } from './noise.js';
+import { INTERIOR_DECOR, interiorTilePixel } from './interior.js';
 
 // Paleta derivada do tema: rampas de pedra, grama/musgo e madeira.
 function ramps(theme, cave) {
@@ -24,6 +25,7 @@ export function bakeTiles(level, theme, cave) {
   const R = new Raster(W, H);
   const P = ramps(theme, cave);
   const seed = hashStr(level.area.id);
+  const interior = !!level.area.interior;
   const T = (tx, ty) => (tx < 0 || tx >= level.w || ty < 0 || ty >= level.h ? (ty < 0 ? T_EMPTY : T_SOLID) : level.grid[ty * level.w + tx]);
   const solid = (tx, ty) => T(tx, ty) === T_SOLID;
   // profundidade (em tiles) até o ar mais próximo: dá volume aos maciços
@@ -54,6 +56,10 @@ export function bakeTiles(level, theme, cave) {
     if (t === T_SOLID) {
       const airUp = !solid(tx, ty - 1) && ty > 0, airL = !solid(tx - 1, ty), airR = !solid(tx + 1, ty), airD = ty < level.h - 1 && !solid(tx, ty + 1);
       const d0 = depth[ty * level.w + tx];
+      if (interior) {
+        for (let py = 0; py < TILE; py++) for (let px_ = 0; px_ < TILE; px_++) R.set(x0 + px_, y0 + py, interiorTilePixel(P, x0 + px_, y0 + py, px_, py, d0, airUp, airD, airL, airR, seed));
+        continue;
+      }
       for (let py = 0; py < TILE; py++) for (let px_ = 0; px_ < TILE; px_++) {
         const x = x0 + px_, y = y0 + py;
         // blocos irregulares: fileiras de 8 px, larguras variáveis
@@ -230,6 +236,7 @@ function litWindow(ctx, wx, wy, ww, wh, lights, opt = {}) {
 }
 
 const DECOR = {
+  ...INTERIOR_DECOR,
   // Casa em enxaimel: fundação de pedra, reboco texturizado, vigas, andar superior em balanço,
   // telhado de telhas com cumeeira, chaminé com fumaça, janelas acesas com persianas e porta em arco.
   house(ctx, x, base, th, o, r, lights, em) {

@@ -108,6 +108,79 @@ export const NPCS = {
       return { lines: [['Tobb', 'O mar devolve tudo, um dia. Hoje devolveu o bastante.']] };
     },
   },
+
+  hilde: {
+    name: 'Hilde', title: 'Curandeira',
+    look: { skin: '#e0c0a0', hair: '#c8c0b0', head: 'hood', hood: '#3a4a2a', body: '#4a5a34', robe: '#3a4a2a', arm: '#4a5a34', legs: '#2a2a1a', belt: '#8a6a3a', weapon: null },
+    talk(q) {
+      const s = q.stage('side_cellar');
+      if (s === -1) {
+        return {
+          lines: [
+            ['Hilde', 'Entre, entre, e feche a porta. A chuva estraga as ervas.'],
+            ['Hilde', 'Desde a Maré Negra, as ratazanas do cais subiram pelo esgoto e tomaram meu porão. Roeram metade dos meus bálsamos.'],
+            [P, 'Quantas?'],
+            ['Hilde', 'Seis, pelo barulho. Grandes como gatos. A escada fica ali no fundo. Leve uma tocha... ou só a espada.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_cellar' }],
+        };
+      }
+      if (s === 0) {
+        const left = Math.max(0, 6 - q.progress('side_cellar'));
+        return { lines: [['Hilde', `Ainda ouço guinchos lá embaixo. Faltam ${left}. A escada do porão fica no fundo da casa.`]] };
+      }
+      if (s === 1) {
+        return {
+          lines: [['Hilde', 'Silêncio no porão! Faz semanas que não ouço isso.'], ['Hilde', 'Tome. Poções de verdade, não a água colorida que vendem no porto.']],
+          actions: [{ quest: 'talk', id: 'side_cellar' }],
+        };
+      }
+      return { lines: [['Hilde', 'Se o corte for fundo, volte aqui. Se for muito fundo, volte mais rápido.']] };
+    },
+  },
+
+  corvin: {
+    name: 'Corvin', title: 'Taverneiro',
+    look: { skin: '#c8987a', hair: '#3a2a1a', beard: true, body: '#5a3a2a', chest: '#c8b890', arm: '#c8987a', legs: '#2a2220', belt: '#2a1a10', bulk: 1.2, weapon: null },
+    talk(q) {
+      const s = q.stage('side_harpoon');
+      if (s === -1) {
+        return {
+          lines: [
+            ['Corvin', 'A Taverna do Arpão serve qualquer um que ainda respire. Os outros, eu ponho pra fora.'],
+            ['Corvin', 'Os arpoadores afogados fecharam o cais. Nenhum barco sai, nenhum peixe entra, ninguém bebe.'],
+            ['Corvin', 'Derrube quatro deles e eu te dou o elmo do meu velho. Ainda cheira a sal, mas protege.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_harpoon' }],
+        };
+      }
+      if (s === 0) {
+        const left = Math.max(0, 4 - q.progress('side_harpoon'));
+        return { lines: [['Corvin', `Ainda faltam ${left} arpoadores. Ficam nas docas, atirando de longe. Esquive e aproxime-se.`]] };
+      }
+      if (s === 1) {
+        return {
+          lines: [['Corvin', 'Já ouvi os barqueiros cantando de novo. Foi você, então.'], ['Corvin', 'O elmo é seu. Equipe-o no inventário, no espaço de capacete.']],
+          actions: [{ quest: 'talk', id: 'side_harpoon' }],
+        };
+      }
+      return { lines: [['Corvin', 'Primeira caneca é por conta da casa. A segunda também, depois do que você fez.']] };
+    },
+  },
+
+  pell: {
+    name: 'Pell', title: 'Marinheiro Velho',
+    look: { skin: '#b88a6a', hair: '#e0e0d8', beard: '#e8e8e0', body: '#2a3a5a', chest: '#c8b890', arm: '#2a3a5a', legs: '#2a2a30', belt: '#5a3a1a', weapon: null },
+    talk(q) {
+      if (q.flag('boss_grael')) return { lines: [['Pell', 'O farol acendeu de novo? Então ainda há esperança na Linha. A próxima estação é a Floresta dos Exilados.'], ['Pell', 'Dizem que lá as árvores lembram de quem as cortou.']] };
+      return {
+        lines: [
+          ['Pell', 'Navego desde antes de você nascer, garoto. Nunca vi a maré ficar preta.'],
+          ['Pell', 'Dica de velho: nos telhados e plataformas do cais há baús esquecidos. E as lanternas guardam seu caminho, descanse nelas.'],
+        ],
+      };
+    },
+  },
 };
 
 // Diálogos de cena (chefes, eventos)

@@ -250,6 +250,9 @@ export class World {
         if (d < bd) { bd = d; this.nearInteract = i; }
       }
     }
+    if (this._lastNear && this._lastNear !== this.nearInteract) this._lastNear._near = 0;
+    if (this.nearInteract) this.nearInteract._near = 1;
+    this._lastNear = this.nearInteract;
 
     // chefe: ativa ao entrar na arena
     if (this.boss && !this.boss.active && !this.boss.dead && pl.cx > this.level.pw * 0.33) this.game.startBoss(this.boss);

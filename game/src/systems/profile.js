@@ -14,7 +14,7 @@ export function newProfile(classId) {
     materials: { wood: 0, iron: 0, diamond: 0, vibranium: 0 },
     items: [],
     nextUid: 1,
-    equipment: { weapon: null, armor: null, trinket: null },
+    equipment: { weapon: null, helmet: null, armor: null, trinket: null },
     talents: {},
     skills: { skill1: true, skill2: false, special: true },
     quests: {},
@@ -28,6 +28,7 @@ export function newProfile(classId) {
   const c = CLASSES[classId];
   const w = addItem(p, c.startWeapon, 1); if (w.uid) equip(p, w.uid);
   const a = addItem(p, c.startArmor, 1); if (a.uid) equip(p, a.uid);
+  const hm = addItem(p, c.startHelmet, 1); if (hm.uid) equip(p, hm.uid);
   addItem(p, 'c_potion', 3);
   return p;
 }

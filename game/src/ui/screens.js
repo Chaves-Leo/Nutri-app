@@ -14,7 +14,7 @@ import { RECIPES, MAX_UPGRADE } from '../data/recipes.js';
 import { INTRO_TEXT } from '../data/npcs.js';
 import { getSprite } from '../gfx/spritebank.js';
 import { computeStats, itemStats, STAT_LABELS } from '../systems/stats.js';
-import { findInst, equip, unequip, isEquipped, countItem, removeItem, INV_LIMIT } from '../systems/inventory.js';
+import { findInst, equip, unequip, isEquipped, countItem, removeItem, INV_LIMIT, equipVisuals } from '../systems/inventory.js';
 import { talentStatus, learnTalent, talentPoints, xpToNext } from '../systems/progression.js';
 import { activeQuests } from '../systems/quests.js';
 import { shopStock, buy, canSell, sell } from '../systems/shop.js';
@@ -159,7 +159,7 @@ function portrait(g, scale = 3) {
   const p = g.profile;
   const c = h('canvas', { class: 'portrait' });
   let sp;
-  try { sp = g.player?.sprite || getSprite(classSpriteSpec(p.classId)); } catch { return c; }
+  try { sp = g.player?.sprite || getSprite(classSpriteSpec(p.classId, equipVisuals(p))); } catch { return c; }
   const frames = sp.anims.idle.frames.map((f) => f.img);
   if (!sp._bbox) {
     let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
@@ -403,7 +403,7 @@ function invTab(ui, rebuild, st) {
   const doll = h('div', { class: 'panel doll' },
     h('div', { class: 'dollhead' }, h('span', { class: 'lvlbadge' }, String(p.level)), h('div', null, h('b', null, c.name), h('div', { class: 'small muted' }, c.title))),
     xpBar(p),
-    h('div', { class: 'dollfig' }, slotEl('weapon'), h('div', { class: 'pedestal' }, portrait(g, 4)), slotEl('armor'), h('div', { class: 'dolltrk' }, slotEl('trinket'))),
+    h('div', { class: 'dollfig' }, h('div', { class: 'eqcol' }, slotEl('weapon'), slotEl('trinket')), h('div', { class: 'pedestal' }, portrait(g, 4)), h('div', { class: 'eqcol' }, slotEl('helmet'), slotEl('armor'))),
     statChips(p));
 
   // ---- mochila
@@ -553,7 +553,7 @@ function mapTab(ui) {
   const regionCard = (id) => {
     const r = REGIONS[id], stt = state[id], beaten = p.flags['boss_' + (r.bossId || '')];
     const hidden = stt === 'locked' || stt === 'wip';
-    const areas = Object.values(AREAS).filter((a) => a.region === id);
+    const areas = Object.values(AREAS).filter((a) => a.region === id && !a.interior);
     return [h('div', { class: 'mc-title' }, `${r.order}. ${r.name}`),
       h('div', { class: 'dtags' }, h('span', null, 'Nível ' + r.level), h('span', { class: 'st-' + stt }, STATE_TXT[stt]), beaten && stt === 'here' ? h('span', { class: 'st-done' }, 'Guardião derrotado') : null),
       h('div', { class: 'mc-sub' }, hidden ? '???' : r.subtitle),

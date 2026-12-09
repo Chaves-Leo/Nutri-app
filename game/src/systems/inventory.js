@@ -112,4 +112,10 @@ export function equippedDef(p, slot) {
   return inst ? { inst, def: ITEMS[inst.id] } : null;
 }
 
+// Sobreposições de aparência do equipamento atual, na ordem de desenho: colete, capacete, arma.
+export function equipVisuals(p) {
+  const get = (slot) => { const e = equippedDef(p, slot); return e ? (slot === 'weapon' ? e.def.visual : e.def.look) : null; };
+  return [get('armor'), get('helmet'), get('weapon')].filter(Boolean);
+}
+
 export function isEquipped(p, uid) { return Object.values(p.equipment).includes(uid); }

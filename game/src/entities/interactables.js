@@ -46,13 +46,15 @@ export class NPC extends Interactable {
 }
 
 // ---------------------------------------------------------------- Porta / passagem
+const world_near = (d) => d._near > 0;
 export class Door extends Interactable {
   constructor(o, level) {
     const edge = o.edge || o.tx <= 1 || o.tx >= level.w - 2;
-    super(o.tx * TILE - (edge ? 0 : 4), feet(o.ty) - 32, edge ? TILE : 24, 32);
+    super(o.pxc != null ? o.pxc - 12 : o.tx * TILE - (edge ? 0 : 4), feet(o.ty) - 32, edge ? TILE : 24, 32);
     this.o = o; this.edge = edge; this.to = o.to; this.spawn = o.spawn; this.label = o.label || '';
-    this.kind = o.cave ? 'cave' : o.gate ? 'gate' : o.boss ? 'boss' : edge ? 'edge' : 'door';
-    this.prompt = o.boss ? 'Entrar no Farol' : 'Ir: ' + this.label; this.upInteract = true;
+    this.kind = o.cave ? 'cave' : o.gate ? 'gate' : o.boss ? 'boss' : o.house ? 'house' : o.stairs ? 'stairs' : edge ? 'edge' : 'door';
+    this.prompt = o.boss ? 'Entrar no Farol' : o.house ? 'Entrar: ' + this.label : o.stairs ? (o.up ? 'Subir: ' : 'Descer: ') + this.label : 'Ir: ' + this.label;
+    this.upInteract = true;
     if (edge) { this.x = o.tx <= 1 ? -4 : level.pw - TILE + 4; this.w = TILE; this.y = 0; this.h = level.ph; }
   }
   canInteract(world) { return !this.edge && !(this.kind === 'gate' && world.bossLocked); }
@@ -85,6 +87,14 @@ export class Door extends Interactable {
       const g = 0.5 + Math.sin(time * 3) * 0.5;
       px(ctx, x + 9, b - 30, 6, 6, `rgba(200,255,112,${0.4 + g * 0.5})`);
       px(ctx, x + 11, b - 24, 2, 8, `rgba(200,255,112,${0.3 + g * 0.3})`);
+    } else if (this.kind === 'house') {
+      // a porta já faz parte do desenho da casa: só um brilho na soleira quando o jogador está perto
+      if (world_near(this)) { px(ctx, x + 6, b - 1, 12, 1, 'rgba(255,210,120,0.55)'); }
+    } else if (this.kind === 'stairs') {
+      // vão escuro com degraus descendo (ou subindo)
+      px(ctx, x, b - 30, 24, 30, '#140c08'); px(ctx, x - 2, b - 32, 28, 3, '#3a2618'); px(ctx, x - 2, b - 30, 2, 30, '#2a1c12'); px(ctx, x + 24, b - 30, 2, 30, '#2a1c12');
+      for (let k = 0; k < 5; k++) { const sy = this.o.up ? b - 6 - k * 5 : b - 26 + k * 5; px(ctx, x + 2 + (this.o.up ? k * 3 : k * 2), sy, 20 - k * 3, 2, k % 2 ? '#3a2818' : '#4a3220'); }
+      px(ctx, x + 10, b - 22, 4, 4, `rgba(255,190,90,${0.25 + Math.sin(time * 3) * 0.1})`);
     } else {
       px(ctx, x, b - 30, 24, 30, '#2a1c14'); px(ctx, x + 2, b - 28, 20, 28, '#4a3020');
       px(ctx, x + 11, b - 28, 2, 28, '#2a1c14'); px(ctx, x + 17, b - 15, 2, 2, '#c8a040');

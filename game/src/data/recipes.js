@@ -12,6 +12,7 @@ export const RECIPES = {
   r_jailer_grim: { result: 'w_chain_grimoire', cost: { gold: 200, iron: 12, wood: 4 }, req: { flag: 'boss_grael' } },
   r_gullwing: { result: 'w_gullwing_bow', cost: { gold: 200, iron: 10, wood: 8 }, req: { flag: 'boss_grael' } },
   r_kris: { result: 'w_drowned_kris', cost: { gold: 200, iron: 12, wood: 3 }, req: { flag: 'boss_grael' } },
+  r_leather_cap: { result: 'h_leather_cap', cost: { gold: 15, wood: 5 } },
   r_balm: { result: 'c_resin_balm', qty: 2, cost: { wood: 3 } },
   r_flask: { result: 'c_fire_flask', qty: 1, cost: { gold: 10, wood: 2, iron: 1 } },
 };

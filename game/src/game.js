@@ -162,7 +162,7 @@ export class Game {
   // ------------------------------------------------------------------ interações
   queryCtx() {
     const p = this.profile;
-    return { stage: (id) => questStage(p, id), flag: (f) => !!p.flags[f], mat: (m) => p.materials[m] || 0, level: p.level };
+    return { stage: (id) => questStage(p, id), progress: (id) => p.quests[id]?.progress || 0, flag: (f) => !!p.flags[f], mat: (m) => p.materials[m] || 0, level: p.level };
   }
 
   talkToNpc(id, npc) {
@@ -224,7 +224,7 @@ export class Game {
       let news = false;
       for (const [qid, q] of Object.entries(QUESTS)) {
         const st = p.quests[qid];
-        if (!st) { if ((id === 'odo' && qid === 'main_1') || (id === 'maren' && qid === 'side_wood') || (id === 'tobb' && qid === 'side_locket')) news = true; continue; }
+        if (!st) { if (q.giver === id && p.level >= (q.giverLevel || 1)) news = true; continue; }
         if (st.done) continue;
         const o = q.stages[st.stage]?.obj;
         if (o && (o.type === 'talk' || o.type === 'deliver') && o.npc === id) {
@@ -232,7 +232,6 @@ export class Game {
           news = true;
         }
       }
-      if (id === 'bram' && !p.quests.side_captain && p.level >= 2) news = true;
       i.hasNews = news;
     }
   }

@@ -33,7 +33,7 @@ export function sanitizeProfile(raw, opts = {}) {
   const warnings = [];
   if (!raw || typeof raw !== 'object' || !CLASSES[raw.classId]) return { profile: null, warnings: ['Classe inválida.'] };
   const p = newProfile(raw.classId);
-  p.items = []; p.nextUid = 1; p.equipment = { weapon: null, armor: null, trinket: null };
+  p.items = []; p.nextUid = 1; p.equipment = { weapon: null, helmet: null, armor: null, trinket: null };
   const c = CLASSES[raw.classId];
 
   p.level = int(raw.level, 1, MAX_LEVEL, 1);
@@ -59,6 +59,12 @@ export function sanitizeProfile(raw, opts = {}) {
     const inst = p.items.find((i) => i.uid === uid);
     const def = inst && ITEMS[inst.id];
     if (inst && def.slot === slot && canClassUse(def, p.classId)) p.equipment[slot] = uid;
+  }
+  // saves anteriores ao slot de capacete: entrega e equipa o capacete inicial da classe
+  if (raw.equipment && typeof raw.equipment === 'object' && !('helmet' in raw.equipment) && c.startHelmet && p.items.length < INV_LIMIT) {
+    const uid = p.nextUid++;
+    p.items.push({ uid, id: c.startHelmet, lvl: 0, qty: 1 });
+    p.equipment.helmet = uid;
   }
   if (!p.equipment.weapon) {
     // garante uma arma: reequipa a inicial se possível

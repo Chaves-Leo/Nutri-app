@@ -34,7 +34,7 @@ export function computeStats(p) {
   const s = { ...c.base, resMax: c.resource.max };
   for (const [k, v] of Object.entries(c.growth)) s[k] = (s[k] || 0) + v * lv;
   const effects = {};
-  for (const slot of ['weapon', 'armor', 'trinket']) {
+  for (const slot of ['weapon', 'helmet', 'armor', 'trinket']) {
     const inst = p.equipment[slot] ? findInst(p, p.equipment[slot]) : null;
     if (!inst) continue;
     const def = ITEMS[inst.id];
