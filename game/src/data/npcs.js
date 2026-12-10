@@ -29,7 +29,8 @@ export const NPCS = {
             ['Odo', 'Isso... é um Âmago. Ainda quente. Ainda batendo.'],
             [P, 'Grael falou de uma menina de olhos de brasa, levada pelo Maquinista.'],
             ['Odo', 'Lyra. Sua irmã está viva, então. E se o Maquinista está drenando os corações, ela está no fim da Linha.'],
-            ['Odo', 'A caldeira aceitou o fragmento. O trem anda de novo. Fale comigo na plataforma quando quiser partir.'],
+            ['Odo', 'A caldeira aceitou o fragmento. O trem anda de novo, e os trilhos até a Floresta dos Exilados estão livres.'],
+            ['Odo', 'Use a estação aqui do lado quando quiser partir. A parada de lá se chama Parada do Bosque.'],
           ],
           actions: [{ quest: 'talk', id: 'main_1' }, { flag: 'train_restored' }],
         };
@@ -61,7 +62,7 @@ export const NPCS = {
             ['Bram', 'Antes de ir: tem um capitão afogado na gruta sob o cais. Morrow. Arrasta metade da guarnição com ele.'],
             ['Bram', 'Derrube-o e eu pago em ferro. Agora, quer que eu forje ou melhore alguma coisa?'],
           ],
-          actions: [{ quest: 'start', id: 'side_captain' }, { open: 'forge', id: 'bram' }],
+          actions: [{ quest: 'start', id: 'side_captain' }, { quest: 'talk', id: 'side_captain' }, { open: 'forge', id: 'bram' }],
         };
       }
       return { lines: [['Bram', 'Traga madeira e ferro e eu faço milagre. Diamante, se um dia achar, faço dois.']], actions: [{ open: 'forge', id: 'bram' }] };
@@ -181,6 +182,125 @@ export const NPCS = {
       };
     },
   },
+
+  huld: {
+    name: 'Huld', title: 'Sargento da Guarda',
+    look: { skin: '#c8a080', hair: '#5a5048', beard: '#5a5048', head: 'helm', helm: '#7a8088', body: '#5a606c', chest: '#9aa0aa', shoulder: '#8a909a', arm: '#5a606c', legs: '#2a2a30', belt: '#3a2a1a', cape: '#7a1c1c', weapon: 'sword', steel: '#9aa0aa' },
+    talk(q) {
+      const s = q.stage('side_guard');
+      if (s === -1) {
+        return {
+          lines: [
+            ['Huld', 'Sobrou meia guarnição depois da Maré Negra. E metade das lanças enferrujou na chuva.'],
+            ['Huld', 'Traga 5 de Ferro e o arsenal volta a funcionar. Pago em ouro e em piche, que afogado detesta fogo.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_guard' }],
+        };
+      }
+      if (s === 0) {
+        if (q.mat('iron') >= 5) return { lines: [['Huld', 'Ferro bom, ou quase. Os rapazes agradecem.']], actions: [{ quest: 'deliver', id: 'side_guard' }] };
+        return { lines: [['Huld', `Faltam ${5 - q.mat('iron')} de Ferro. Tem veio no cais e na gruta. Bram também vende.`]] };
+      }
+      return { lines: [['Huld', 'Enquanto houver um de nós de pé, o porto não cai. Vá tranquilo, juramentado.']] };
+    },
+  },
+
+  // ---------------------------------------------------------------- Região 2: Parada do Bosque
+  vessa: {
+    name: 'Vessa', title: 'Líder dos Exilados',
+    look: { skin: '#c89a74', hair: '#2a1a12', head: 'hood', hood: '#2e3e22', body: '#3e4a2a', chest: '#6a5a3a', arm: '#3e4a2a', legs: '#2a2418', boots: '#1a140e', belt: '#5a3a22', cape: '#24321a', weapon: 'bow', wood: '#4a3424' },
+    talk(q) {
+      const s = q.stage('main_2');
+      if (s === -1 || s === 0) {
+        return {
+          lines: [
+            ['Vessa', 'Um juramentado descendo do trem. Faz dez anos que isso não acontece. Mãos longe da espada e conversamos.'],
+            ['Vessa', 'Somos os banidos das cidades da Linha. A floresta nos aceitou quando ninguém mais aceitou.'],
+            ['Vessa', 'Mas a Mãe-Raiz enlouqueceu. Sythra guardava o Âmago no Coração da Mata. Desde que o homem dos trilhos passou, ela ataca tudo que respira.'],
+            [P, 'O Maquinista esteve aqui.'],
+            ['Vessa', 'Com uma menina de cabelo cor de brasa. Siga a Trilha dos Banidos e atravesse o Brejo. O Coração fica no fim.'],
+          ],
+          actions: [{ quest: 'start', id: 'main_2' }, { quest: 'talk', id: 'main_2' }],
+        };
+      }
+      if (s === 1 || s === 2) return { lines: [['Vessa', 'Leste, sempre leste. Trilha, depois o Brejo, depois o Coração. Acenda as lanternas: elas ainda nos protegem.'], ['Vessa', 'Ilka forja com diamante, se você achar algum. Dizem que a toca do alfa tem um veio.']] };
+      if (s === 3) {
+        return {
+          lines: [
+            ['Vessa', 'Está batendo... mais devagar que antes, mas está batendo.'],
+            ['Vessa', 'Leve-o. A floresta vai sarar sozinha agora, sem ninguém sugando o coração dela.'],
+            ['Vessa', 'Os trilhos para Drakmor ainda estão soterrados. Quando abrirem, o trem te leva às montanhas.'],
+          ],
+          actions: [{ quest: 'talk', id: 'main_2' }],
+        };
+      }
+      return { lines: [['Vessa', 'A Parada é sua casa também, juramentado. Pelo menos até a próxima maré.']] };
+    },
+  },
+
+  dag: {
+    name: 'Dag', title: 'Caçador',
+    look: { skin: '#b8885e', hair: '#6a4a2a', beard: '#6a4a2a', head: 'hood', hood: '#5a5450', body: '#5a4a32', chest: '#8a7a52', arm: '#5a4a32', legs: '#3a3022', boots: '#1e1812', belt: '#3a2a1a', weapon: 'dagger', steel: '#a8a8a0' },
+    talk(q) {
+      const w = q.stage('side_wolves'), sc = q.stage('side_scout');
+      if (w === -1) {
+        return {
+          lines: [['Dag', 'Os lobos cinzentos estão mais ousados. Atacaram dois dos nossos na trilha.'], ['Dag', 'Derrube seis e eu te dou um capuz feito com a pele de um deles. Esquente-se com a vingança.']],
+          actions: [{ quest: 'start', id: 'side_wolves' }],
+        };
+      }
+      if (w === 0) return { lines: [['Dag', `Ainda faltam ${Math.max(0, 6 - q.progress('side_wolves'))}. Eles pulam de longe: quando o lobo se agachar, saia da frente.`]] };
+      if (w === 1) return { lines: [['Dag', 'Seis! A matilha vai pensar duas vezes.'], ['Dag', 'O capuz é seu. Os lobos sentem o cheiro e hesitam.']], actions: [{ quest: 'talk', id: 'side_wolves' }] };
+      if (sc === -1) {
+        return {
+          lines: [['Dag', 'Uma coisa a mais. Meu batedor, Fenn, sumiu no Brejo há uma semana. Levava o único mapa das trilhas até Drakmor.'], ['Dag', 'Se achar o mapa, traga. Se achar o Fenn... me diga com cuidado.']],
+          actions: [{ quest: 'start', id: 'side_scout' }],
+        };
+      }
+      if (sc === 0) return { lines: [['Dag', 'O Brejo fica depois da trilha. Fenn sempre parava perto da água funda.']] };
+      if (sc === 1) return { lines: [['Dag', '...O mapa. E nada do Fenn.'], ['Dag', 'Fique com o ouro dele. Ele ia preferir que fosse para alguém que ainda caminha.']], actions: [{ quest: 'talk', id: 'side_scout' }] };
+      return { lines: [['Dag', 'Mantenha a lâmina limpa e o vento na cara. Assim o lobo não te sente.']] };
+    },
+  },
+
+  lorn: {
+    name: 'Lorn', title: 'Mascate',
+    look: { skin: '#d0a882', hair: '#8a6a3a', head: 'cap', helm: '#6a4a2a', body: '#6a4a2e', chest: '#a88a5a', arm: '#6a4a2e', legs: '#3a2a1e', belt: '#2a1a10', bulk: 1.15, weapon: null },
+    talk() { return { lines: [['Lorn', 'Poção grande, piche, lenha seca. Diamante só quando alguém me trouxer um... coisa rara por aqui.']], actions: [{ open: 'shop', id: 'lorn' }] }; },
+  },
+
+  ilka: {
+    name: 'Ilka', title: 'Curtidora e Ferreira',
+    look: { skin: '#a8785a', hair: '#c8c0b0', body: '#4a3a2a', chest: '#6a4a2a', arm: '#a8785a', legs: '#2a2218', belt: '#3a2a1a', bulk: 1.15, weapon: 'club', wood: '#4a4a52' },
+    talk(q) {
+      const a = q.stage('side_alpha');
+      if (a === -1 && q.level >= 5) {
+        return {
+          lines: [['Ilka', 'Tem um lobo velho na toca, perto da trilha. Presa-Velha. Do tamanho de um boi e duas vezes mais esperto.'], ['Ilka', 'Me traga a notícia de que ele caiu e eu faço um amuleto com o dente dele. Agora, forja?']],
+          actions: [{ quest: 'start', id: 'side_alpha' }, { quest: 'talk', id: 'side_alpha' }, { open: 'forge', id: 'ilka' }],
+        };
+      }
+      if (a === 1) return { lines: [['Ilka', 'Presa-Velha caiu? Então a toca é nossa de novo.'], ['Ilka', 'Aqui. Furei o dente e passei um cordão. Dá sorte. Ou pelo menos dá medo.']], actions: [{ quest: 'talk', id: 'side_alpha' }, { open: 'forge', id: 'ilka' }] };
+      return { lines: [['Ilka', 'Um diamante e eu faço uma arma que corta raiz como manteiga. Sem diamante, faço o que der.']], actions: [{ open: 'forge', id: 'ilka' }] };
+    },
+  },
+
+  mirra: {
+    name: 'Mirra', title: 'Ervanária',
+    look: { skin: '#e0c0a0', hair: '#3a5a2a', body: '#4a5a3a', robe: '#3a4a2a', arm: '#4a5a3a', legs: '#2a2a1a', belt: '#8a6a3a', weapon: null },
+    talk(q) {
+      const s = q.stage('side_moths');
+      if (s === -1) {
+        return {
+          lines: [['Mirra', 'Cuidado onde pisa, tem semente secando no chão.'], ['Mirra', 'As mariposas pálidas estão envenenando minhas plantas. O pó das asas mata tudo que toca.'], ['Mirra', 'Cinco delas, na trilha e no brejo. Faça isso e eu te dou algo que eu mesma costurei.']],
+          actions: [{ quest: 'start', id: 'side_moths' }],
+        };
+      }
+      if (s === 0) return { lines: [['Mirra', `Ainda faltam ${Math.max(0, 5 - q.progress('side_moths'))} mariposas. Se o veneno pegar, beba uma poção ou descanse numa lanterna.`]] };
+      if (s === 1) return { lines: [['Mirra', 'O jardim respirou hoje. Obrigada.'], ['Mirra', 'Tome a bolsa de ervas. E uma poção grande, por precaução.']], actions: [{ quest: 'talk', id: 'side_moths' }] };
+      return { lines: [['Mirra', 'Ervas não curam tudo. Mas curam mais do que a maioria das espadas.']] };
+    },
+  },
 };
 
 // Diálogos de cena (chefes, eventos)
@@ -197,6 +317,18 @@ export const SCENES = {
     ['Grael', 'O homem que te ensinou... a jurar.'],
   ],
   locket_found: [[P, 'Um medalhão preso entre as pedras. Tem um retrato de menino. Tobb vai querer isto.']],
+  sythra_intro: [
+    ['Sythra', 'Mais um que vem cortar. Mais um que vem levar.'],
+    ['Sythra', 'O homem dos trilhos também veio. Pediu meu coração com educação. Eu disse não. Ele levou mesmo assim... metade.'],
+    ['Sythra', 'A outra metade, criança de ferro, você vai ter que arrancar.'],
+  ],
+  sythra_phase2: [['Sythra', 'A MATA LEMBRA DE CADA MACHADO!']],
+  sythra_death: [
+    ['Sythra', 'Tão... quente. Ele disse que doeria menos.'],
+    [P, 'O Maquinista esteve aqui. E a menina?'],
+    ['Sythra', 'Chorava... pelas árvores. Ele a chamava de chave.'],
+  ],
+  scout_map_found: [[P, 'Um mapa de couro preso entre as raízes. Trilhas até as montanhas. Dag vai querer ver isto.']],
   train_locked: [['Odo', 'Sem o Âmago a caldeira não acende. Primeiro o Farol, Aren.']],
 };
 

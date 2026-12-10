@@ -53,7 +53,7 @@ export class Door extends Interactable {
     super(o.pxc != null ? o.pxc - 12 : o.tx * TILE - (edge ? 0 : 4), feet(o.ty) - 32, edge ? TILE : 24, 32);
     this.o = o; this.edge = edge; this.to = o.to; this.spawn = o.spawn; this.label = o.label || '';
     this.kind = o.cave ? 'cave' : o.gate ? 'gate' : o.boss ? 'boss' : o.house ? 'house' : o.stairs ? 'stairs' : edge ? 'edge' : 'door';
-    this.prompt = o.boss ? 'Entrar no Farol' : o.house ? 'Entrar: ' + this.label : o.stairs ? (o.up ? 'Subir: ' : 'Descer: ') + this.label : 'Ir: ' + this.label;
+    this.prompt = o.boss ? 'Entrar: ' + (this.label || 'Arena') : o.house ? 'Entrar: ' + this.label : o.stairs ? (o.up ? 'Subir: ' : 'Descer: ') + this.label : 'Ir: ' + this.label;
     this.upInteract = true;
     if (edge) { this.x = o.tx <= 1 ? -4 : level.pw - TILE + 4; this.w = TILE; this.y = 0; this.h = level.ph; }
   }
@@ -156,14 +156,16 @@ export class ResourceNode extends Interactable {
     super(tx * TILE + (tree ? 0 : 1), feet(ty) - (tree ? 40 : 14), tree ? 16 : 14, tree ? 40 : 14);
     this.mat = kind; this.key = `${areaId}_${tx}_${ty}`;
     this.color = MATERIALS[kind].color;
-    this.prompt = tree ? 'Cortar lenha' : 'Minerar ferro'; this.upInteract = false;
+    this.prompt = tree ? 'Cortar lenha' : kind === 'diamond' ? 'Minerar diamante' : 'Minerar ferro'; this.upInteract = false;
+    this.once = kind === 'diamond'; // veios de diamante não voltam ao descansar
     this.hits = 3; this.lastAttack = -1; this.shakeT = 0;
   }
-  canInteract(world) { return !world.depleted.has(this.key); }
+  isDepleted(world) { return world.depleted.has(this.key) || (this.once && !!world.game.profile.flags['ore_' + this.key]); }
+  canInteract(world) { return !this.isDepleted(world); }
   interact(world, player) { player.startGather(this); }
   update(dt) { if (this.shakeT > 0) this.shakeT -= dt; }
   draw(ctx, cx, cy, time, world) {
-    const dep = world?.depleted.has(this.key);
+    const dep = world ? this.isDepleted(world) : false;
     const sh = this.shakeT > 0 ? Math.round(Math.sin(time * 80) * 1) : 0;
     const x = Math.round(this.x - cx) + sh, b = Math.round(this.feetY - cy);
     if (this.mat === 'wood') {
@@ -172,6 +174,12 @@ export class ResourceNode extends Interactable {
       const leaves = [[0, -40, 16, 12], [-3, -32, 22, 10], [1, -24, 14, 6]];
       for (const [lx, ly, lw, lh] of leaves) px(ctx, x + lx, b + ly, lw, lh, '#1e3a2e');
       px(ctx, x + 2, b - 39, 8, 3, '#2e5a44'); px(ctx, x - 1, b - 31, 6, 2, '#2e5a44');
+    } else if (this.mat === 'diamond') {
+      px(ctx, x, b - 10, 14, 10, '#2a2e34'); px(ctx, x + 2, b - 14, 9, 5, '#363a42'); px(ctx, x + 1, b - 10, 12, 1, '#4a4e56');
+      if (!dep) {
+        for (const [dx, dy, hh] of [[2, -9, 6], [6, -14, 9], [10, -8, 5]]) { px(ctx, x + dx, b + dy, 3, hh, '#4ac8d8'); px(ctx, x + dx, b + dy, 1, hh, '#c8faff'); px(ctx, x + dx + 1, b + dy - 1, 1, 1, '#ffffff'); }
+        if (Math.sin(time * 3 + this.x) > 0.8) px(ctx, x + 7, b - 16, 1, 1, '#ffffff');
+      }
     } else {
       px(ctx, x, b - 10, 14, 10, '#3a3e44'); px(ctx, x + 2, b - 14, 9, 5, '#4a4e54'); px(ctx, x + 1, b - 10, 12, 1, '#5a5e64');
       if (!dep) {

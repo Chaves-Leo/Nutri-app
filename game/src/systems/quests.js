@@ -79,6 +79,24 @@ export function notifyKill(p, enemyId) {
   return out;
 }
 
+// Recupera missões travadas: objetivos de flag que já foram cumpridos (ex.: elite morto antes da missão).
+export function resyncQuests(p) {
+  const out = [];
+  for (const id of Object.keys(p.quests)) {
+    if (!QUESTS[id]) continue;
+    let guard = 0;
+    while (guard++ < 8) {
+      const o = currentObjective(p, id);
+      if (!o || o.type !== 'flag' || !p.flags[o.flag]) break;
+      const e = advance(p, id);
+      if (!e) break;
+      out.push(e);
+      if (e.completed) break;
+    }
+  }
+  return out;
+}
+
 export function talkTo(p, id, npc) {
   const o = currentObjective(p, id);
   if (!o || o.type !== 'talk' || o.npc !== npc) return null;

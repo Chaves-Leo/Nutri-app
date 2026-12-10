@@ -13,7 +13,7 @@ export const REGIONS = {
   },
   forest: {
     id: 'forest', order: 2, name: 'Floresta dos Exilados', subtitle: 'Onde os banidos aprenderam a morder',
-    level: '4–8', boss: 'Mãe-Raiz Sythra', bossId: 'sythra', built: false,
+    level: '4–8', boss: 'Mãe-Raiz Sythra', bossId: 'sythra', built: true,
     station: { area: 'forest_gate', spawn: 'station', name: 'Parada do Bosque' },
     theme: { sky: ['#0a1410', '#1e3226'], far: '#132a1c', mid: '#0f2016', near: '#0a160e', ground: { top: '#4a7a30', fill: '#2a2a1e', dark: '#181a12', accent: '#6a9a3a', brick: '#33331f' }, plank: '#5a4028', plankDark: '#30200f', water: '#1a3020', waterTop: '#3a6a3a', ambient: 'rgba(4,14,8,0.6)', weather: 'spores', light: '#c8ff70', music: 'forest' },
   },

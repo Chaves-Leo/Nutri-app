@@ -138,8 +138,48 @@ test('missões: estágios, recompensas únicas e auto-avanço por flag', () => {
   quests.startQuest(p, 'side_captain');
   quests.notifyKill(p, 'drowned');
   assert.equal(quests.questStage(p, 'side_captain'), 0);
-  quests.notifyKill(p, 'drowned_captain');
+  p.flags.elite_vhalor_gruta_56 = true; // Morrow caiu
+  quests.notifyFlag(p, 'elite_vhalor_gruta_56');
   assert.equal(quests.questStage(p, 'side_captain'), 1);
+});
+
+test('missões: elite morto antes da missão não trava (início e saves antigos)', () => {
+  const p = newProfile('warrior');
+  p.flags.elite_forest_toca_58 = true; // Presa-Velha já morto
+  quests.startQuest(p, 'side_alpha');
+  assert.equal(quests.questStage(p, 'side_alpha'), 1);
+  // save antigo: missão iniciada antes, flag cumprida depois sem aviso
+  const q = newProfile('archer');
+  quests.startQuest(q, 'side_captain');
+  q.flags.elite_vhalor_gruta_56 = true;
+  const ev = quests.resyncQuests(q);
+  assert.equal(ev.length, 1);
+  assert.equal(quests.questStage(q, 'side_captain'), 1);
+  assert.equal(quests.resyncQuests(q).length, 0);
+});
+
+test('floresta: áreas, portas, inimigos e chefe consistentes', async () => {
+  const { AREAS, resolveSpawn, getLevel } = await import('../../src/world/areas/index.js');
+  const { ENEMIES } = await import('../../src/data/enemies.js');
+  const { REGIONS } = await import('../../src/data/regions.js');
+  const { QUESTS } = await import('../../src/data/quests.js');
+  assert.equal(REGIONS.forest.built, true);
+  assert.ok(AREAS[REGIONS.forest.station.area]);
+  const forest = Object.values(AREAS).filter((a) => a.region === 'forest');
+  assert.ok(forest.length >= 6);
+  for (const a of forest) {
+    const lvl = getLevel(a.id);
+    assert.ok(lvl.w > 10 && lvl.h >= 17, a.id);
+    for (const o of a.objects) if (o.type === 'door') assert.ok(resolveSpawn(o.to, o.spawn), `${a.id} → ${o.to}:${o.spawn}`);
+    for (const v of Object.values(a.legend)) assert.ok(ENEMIES[v], v);
+  }
+  assert.ok(forest.some((a) => a.objects.some((o) => o.type === 'boss' && o.id === 'sythra')));
+  // o elite da toca bate com a flag da missão
+  const toca = getLevel('forest_toca');
+  const m = toca.markers.find((k) => k.ch === 'M');
+  assert.equal(QUESTS.side_alpha.stages[0].obj.flag, `elite_forest_toca_${m.tx}`);
+  // diamante existe na região (primeira fonte do material)
+  assert.ok(forest.some((a) => getLevel(a.id).markers.some((k) => k.ch === 'D')));
 });
 
 test('save: ida e volta, corrupção detectada e sanitização', () => {

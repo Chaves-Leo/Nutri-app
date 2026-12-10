@@ -135,6 +135,12 @@ export class Boss extends Actor {
   die(hit, world) {
     if (this.dead) return;
     this.dead = true; this.state = 'dead'; this.deathT = 0;
+    // invocações morrem com o chefe (sem saque extra)
+    for (const e of world?.entities || []) {
+      if (e === this || e.dead || !e.d) continue;
+      e.dead = true; e.state = 'dead'; e.deathT = 0; e.vy = -60;
+      world.particles.burst(e.cx, e.cy, 10, { speed: 70, color: '#5a6a4a', life: 0.5, size: 2 });
+    }
     bus.emit('bossDefeated', { boss: this, id: this.id, x: this.cx, y: this.cy });
   }
 

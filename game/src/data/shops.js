@@ -31,4 +31,27 @@ export const SHOPS = {
     recipes: ['r_axe', 'r_ember_rod', 'r_longbow', 'r_thorn', 'r_blackiron', 'r_tidecaller', 'r_recurve', 'r_fangs',
       'r_jailer_gs', 'r_jailer_grim', 'r_gullwing', 'r_kris', 'r_leather_cap', 'r_balm', 'r_flask'],
   },
+  lorn: {
+    id: 'lorn', name: 'Lorn', title: 'Mascate da Parada', kind: 'general', region: 'forest', buys: true,
+    greeting: 'Compro de tudo, vendo de tudo. Não pergunto de onde veio.',
+    stock: [
+      { item: 'c_potion', price: 25 },
+      { item: 'c_big_potion', price: 65 },
+      { item: 'c_resin_balm', price: 12 },
+      { item: 'c_fire_flask', price: 38 },
+      { mat: 'wood', price: 5 },
+      { mat: 'iron', price: 24 },
+      { mat: 'diamond', price: 180, req: { flag: 'boss_sythra' } },
+      { item: 'h_wolf_hood', price: 210, req: { level: 4 } },
+      { item: 'a_barkhide', price: 280, req: { level: 4 } },
+      { item: 't_iron_ring', price: 85 },
+    ],
+  },
+  ilka: {
+    id: 'ilka', name: 'Ilka', title: 'Curtidora e Ferreira', kind: 'smith', region: 'forest', buys: false, forge: true, maxUpgrade: 4,
+    greeting: 'Couro, osso e um pouco de ferro. É o que a mata dá.',
+    stock: [],
+    recipes: ['r_rootcleaver', 'r_thornwood', 'r_exile_bow', 'r_wolfbite', 'r_barkhide', 'r_wolf_hood',
+      'r_blackiron', 'r_tidecaller', 'r_recurve', 'r_fangs', 'r_balm', 'r_flask'],
+  },
 };

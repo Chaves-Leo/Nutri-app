@@ -479,5 +479,81 @@ const DECOR = {
     ellipse(ctx, x + 60, y - 25, 8, 8, '#141416'); ellipse(ctx, x + 60, y - 25, 5, 5, '#2a1a1a');
   },
 
+  // ---------------- Floresta ----------------
+  tent(ctx, x, base, th, o) {
+    const c = o.color || '#6a5a3a', w = (o.w || 4) * TILE, h = Math.round(w * 0.6);
+    poly(ctx, [[x, base], [x + w / 2, base - h], [x + w, base]], shade(c, -0.25));
+    poly(ctx, [[x + 3, base], [x + w / 2, base - h + 4], [x + w / 2, base]], c);
+    poly(ctx, [[x + w / 2 - 6, base], [x + w / 2, base - h * 0.55], [x + w / 2 + 6, base]], '#120c08');
+    thickLine(ctx, x + w / 2, base - h, x + w / 2 - 4, base - h - 6, 1, '#3a2818'); thickLine(ctx, x + w / 2, base - h, x + w / 2 + 4, base - h - 6, 1, '#3a2818');
+    for (let k = 1; k < 4; k++) px(ctx, x + w / 2 - k * w / 9, base - h + k * h / 4, 2, 1, shade(c, 0.25));
+    thickLine(ctx, x - 4, base, x + 4, base - h * 0.4, 1, '#c8b890'); thickLine(ctx, x + w + 4, base, x + w - 4, base - h * 0.4, 1, '#c8b890');
+  },
+  oak(ctx, x, base, th, o, r) {
+    const P = { bark: ['#140e0a', '#21170f', '#2e2216', '#3e2e1e'], leaf: ['#0a1a10', '#0f2616', '#16341e', '#204628', '#2e5a32'] };
+    const tw = o.thick || 14, hgt = (o.h || 7) * TILE;
+    texRect(ctx, x, base - hgt, tw, hgt, P.bark, x + 13, { scale: 3, bias: 0.5, amp: 0.9 });
+    px(ctx, x, base - hgt, 2, hgt, P.bark[0]); px(ctx, x + tw - 2, base - hgt, 2, hgt, P.bark[0]);
+    for (let k = 0; k < hgt; k += 9) px(ctx, x + 3 + (k * 7) % (tw - 6), base - hgt + k, 2, 5, P.bark[0]);
+    // raízes
+    poly(ctx, [[x - 10, base], [x + 2, base - 14], [x + 4, base]], P.bark[1]);
+    poly(ctx, [[x + tw + 10, base], [x + tw - 2, base - 12], [x + tw - 4, base]], P.bark[1]);
+    // copa em massas
+    const cx0 = x + tw / 2, cy0 = base - hgt;
+    for (let i = 0; i < 9; i++) {
+      const ox = (r() - 0.5) * 70, oy = (r() - 0.7) * 30, rr = 16 + r() * 12;
+      ellipse(ctx, cx0 + ox, cy0 + oy, rr, rr * 0.7, P.leaf[1]);
+    }
+    for (let i = 0; i < 9; i++) {
+      const ox = (r() - 0.5) * 60, oy = (r() - 0.8) * 26, rr = 10 + r() * 9;
+      ellipse(ctx, cx0 + ox, cy0 + oy, rr, rr * 0.65, P.leaf[2 + (i % 2)]);
+      ellipse(ctx, cx0 + ox + 2, cy0 + oy - 3, rr * 0.5, rr * 0.3, P.leaf[4]);
+    }
+  },
+  mushroom(ctx, x, base, th, o, r, lights) {
+    const glow = o.color || '#9aff70';
+    for (const [dx, hh, rr] of [[3, 7, 4], [9, 11, 5], [13, 5, 3]]) {
+      px(ctx, x + dx, base - hh, 2, hh, '#c8c0a8');
+      ellipse(ctx, x + dx + 1, base - hh, rr, rr * 0.6, shade(glow, -0.35));
+      ellipse(ctx, x + dx + 1, base - hh - 1, rr - 1, (rr - 1) * 0.5, glow);
+      px(ctx, x + dx, base - hh - 2, 1, 1, '#ffffff');
+    }
+    lights.push({ x: x + 9, y: base - 10, r: 34, color: glow, flicker: 0.05, intensity: 0.45 });
+  },
+  log(ctx, x, base) {
+    const c = ['#1e140c', '#2e2014', '#3e2c1c', '#4e3a26'];
+    texRect(ctx, x, base - 10, 44, 10, c, x + 7, { scale: 3, bias: 0.55 });
+    for (let k = 4; k < 44; k += 7) px(ctx, x + k, base - 10, 1, 10, c[0]);
+    ellipse(ctx, x + 44, base - 5, 4, 5, c[3]); ellipse(ctx, x + 44, base - 5, 2, 3, '#6a5034');
+    px(ctx, x + 8, base - 11, 10, 1, '#3a5a2a'); px(ctx, x + 24, base - 11, 6, 1, '#3a5a2a');
+  },
+  totem(ctx, x, base, th, o, r, lights) {
+    const c = ['#20160e', '#33241a', '#46342a', '#5a4434'];
+    texRect(ctx, x + 4, base - 44, 9, 44, c, x + 3, { scale: 2, bias: 0.55 });
+    for (const yy of [10, 24, 36]) { px(ctx, x + 3, base - yy, 11, 2, c[0]); px(ctx, x + 6, base - yy - 5, 2, 2, '#c8ff70'); px(ctx, x + 10, base - yy - 5, 2, 2, '#c8ff70'); }
+    // galhada no topo
+    thickLine(ctx, x + 6, base - 44, x - 2, base - 56, 1, '#d8d0c0'); thickLine(ctx, x + 11, base - 44, x + 19, base - 56, 1, '#d8d0c0');
+    thickLine(ctx, x + 1, base - 50, x - 3, base - 49, 1, '#d8d0c0'); thickLine(ctx, x + 16, base - 50, x + 20, base - 49, 1, '#d8d0c0');
+    lights.push({ x: x + 8, y: base - 30, r: 30, color: '#c8ff70', flicker: 0.1, intensity: 0.35 });
+  },
+  vines(ctx, x, base, th, o, r) {
+    const top = o.ty * TILE, len = (o.len || 4) * TILE;
+    for (let k = 0; k < (o.n || 4); k++) {
+      const vx = x + k * 5 + Math.round(r() * 3), L = len * (0.5 + r() * 0.5);
+      for (let j = 0; j < L; j++) px(ctx, vx + Math.round(Math.sin(j / 7 + k) * 1.5), top + j, 1, 1, j % 9 < 2 ? '#3a6a2a' : '#24401c');
+      for (let j = 6; j < L; j += 9) px(ctx, vx + 1, top + j, 2, 1, '#4a8a34');
+    }
+  },
+  heart_tree(ctx, x, base, th, o, r, lights) {
+    const bark = ['#120c08', '#1e150e', '#2a1e14', '#382a1c'];
+    texRect(ctx, x - 26, base - 250, 52, 250, bark, x, { scale: 4, bias: 0.5, amp: 1 });
+    for (let k = 0; k < 6; k++) thickLine(ctx, x - 20 + k * 8, base, x - 60 + k * 24, base - 6, 3, bark[1]);
+    // fenda com o Âmago brilhando
+    ellipse(ctx, x, base - 120, 10, 20, '#0a0604');
+    ellipse(ctx, x, base - 120, 6, 13, '#4a8a20'); ellipse(ctx, x, base - 120, 3, 7, '#c8ff70');
+    lights.push({ x, y: base - 120, r: 110, color: '#a8ff60', flicker: 0.15, intensity: 0.55 });
+    for (const side of [-1, 1]) for (let k = 0; k < 4; k++) thickLine(ctx, x + side * 24, base - 230 + k * 30, x + side * (70 + k * 20), base - 250 + k * 26, 3, bark[2]);
+  },
+
   rock(ctx, x, base, th) { ellipse(ctx, x + 8, base - 5, 9, 6, shade(th.ground.fill, -0.2)); ellipse(ctx, x + 7, base - 6, 7, 4, th.ground.fill); },
 };

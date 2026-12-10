@@ -553,7 +553,8 @@ function mapTab(ui) {
   const regionCard = (id) => {
     const r = REGIONS[id], stt = state[id], beaten = p.flags['boss_' + (r.bossId || '')];
     const hidden = stt === 'locked' || stt === 'wip';
-    const areas = Object.values(AREAS).filter((a) => a.region === id && !a.interior);
+    const ord = Object.keys(AREA_POS), rank = (a) => (ord.indexOf(a.id) + 1 || 99);
+    const areas = Object.values(AREAS).filter((a) => a.region === id && !a.interior).sort((a, b) => rank(a) - rank(b));
     return [h('div', { class: 'mc-title' }, `${r.order}. ${r.name}`),
       h('div', { class: 'dtags' }, h('span', null, 'Nível ' + r.level), h('span', { class: 'st-' + stt }, STATE_TXT[stt]), beaten && stt === 'here' ? h('span', { class: 'st-done' }, 'Guardião derrotado') : null),
       h('div', { class: 'mc-sub' }, hidden ? '???' : r.subtitle),

@@ -83,6 +83,29 @@ try {
   check('Tela de viagem de trem abre', (await st()).screens.includes('travel'));
   await page.keyboard.press('Escape'); await sleep(200);
 
+  // Região 2: trem até a Floresta dos Exilados, todas as áreas e a chefe Sythra
+  check('Estação da floresta liberada', await g(() => !!window.__game.game.profile.stations.forest));
+  await g(() => { const G = window.__game.game; G.ui.closeAll(); G.mode = 'play'; G.travelByTrain('forest'); }); await sleep(1500);
+  s = await st(); check('Trem leva à Parada do Bosque', s.area === 'forest_gate', s.area);
+  await g(() => window.__game.game.talkToNpc('vessa')); await sleep(150); await advance();
+  check('Cap. 2 começa com Vessa', await g(() => window.__game.game.profile.quests.main_2?.stage === 1));
+  for (const [a, sp] of [['forest_trilha', 'west'], ['forest_toca', 'entry'], ['forest_pantano', 'west'], ['forest_cabana', 'entry']]) {
+    await g(([a, sp]) => window.__game.game.travelTo(a, sp, 0), [a, sp]); await sleep(1300);
+    s = await st(); check(`Área ${a} carrega`, s.area === a && s.mode !== 'title', s.mode);
+  }
+  await g(() => window.__game.game.setFlag('reached_heart'));
+  await g(() => window.__game.game.travelTo('forest_coracao', 'entry', 1)); await sleep(1300);
+  await g(() => window.__game.game.world.placePlayer(14, 13, 1)); await sleep(400); await advance(); await sleep(300);
+  check('Sythra desperta ao entrar na arena', await g(() => !!window.__game.game.world.boss?.active));
+  await g(() => { const G = window.__game.game; const B = G.world.boss; B.hp = 1; B.invuln = 0; B.hidden = false; B.receive({ source: G.player, team: 'player', power: 999, mult: 1, dir: 1, kind: 'melee' }, G.world); });
+  await sleep(3300);
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('Enter'); await sleep(200); await advance(); }
+  const sy = await g(() => { const p = window.__game.game.profile; return [p.flags.boss_sythra, p.quests.main_2?.stage, p.items.some((i) => i.id === 'k_amago_forest')]; });
+  check('Sythra derrotada entrega o Âmago da floresta', sy[0] && sy[1] === 3 && sy[2], JSON.stringify(sy));
+  await g(() => { const G = window.__game.game; G.ui.closeAll(); G.mode = 'play'; G.travelTo('forest_gate', 'start', 0); }); await sleep(1400);
+  await g(() => window.__game.game.talkToNpc('vessa')); await sleep(150); await advance();
+  check('Cap. 2 concluído com Vessa', await g(() => window.__game.game.profile.quests.main_2?.done));
+
   // Save e "Continuar"
   await page.reload(); await sleep(700);
   await page.keyboard.press('Enter'); await sleep(1400);

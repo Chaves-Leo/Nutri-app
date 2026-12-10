@@ -80,6 +80,17 @@ export const ITEMS = {
   h_night_cowl: H({ name: 'Capuz Noturno', classes: ['assassin'], tier: 2, rarity: 'incomum', stats: { def: 3, crit: 0.03, critDmg: 0.1 }, value: 170, look: { head: 'hood', hood: '#101622', mask: '#202838', eye: '#7af0ff' }, desc: 'Tingido com tinta de lula.' }),
   a_night_leather: A({ name: 'Couro Noturno', classes: ['assassin'], tier: 2, rarity: 'incomum', stats: { def: 6, crit: 0.04, spd: 0.04 }, value: 200, look: { body: '#1c2230', arm: '#161a26', chest: '#3a4458', shoulder: '#2a3242', cape: '#141a2a' }, desc: 'Absorve a luz das lanternas.' }),
 
+  // ---------------- Floresta dos Exilados (tier 3, primeiro diamante) ----------------
+  w_rootcleaver: W({ name: 'Fende-Raiz', classes: ['warrior'], tier: 3, rarity: 'raro', stats: { atk: 24, def: 2, maxHp: 10 }, value: 420, visual: { weapon: 'axe', steel: '#a8c890', wood: '#3a2a18' }, desc: 'Machado de lenhador exilado, gume de diamante. Abre caminho e costelas.' }),
+  w_thornwood_staff: W({ name: 'Cajado de Espinheira', classes: ['mage'], tier: 3, rarity: 'raro', stats: { mag: 25, resMax: 15 }, value: 420, visual: { glow: '#a0ff60', wood: '#3a2a18' }, desc: 'Um galho vivo da Mata. A ponta ainda floresce.' }),
+  w_exile_longbow: W({ name: 'Arco do Exílio', classes: ['archer'], tier: 3, rarity: 'raro', stats: { atk: 23, crit: 0.05 }, value: 420, visual: { wood: '#4a6a2a' }, desc: 'Teixo da floresta e corda de tripa de lobo. Não erra duas vezes.' }),
+  w_wolfbite: W({ name: 'Mordida de Lobo', classes: ['assassin'], tier: 3, rarity: 'raro', stats: { atk: 22, crit: 0.06, critDmg: 0.15 }, value: 420, visual: { steel: '#d8d0b0' }, desc: 'Presas do alfa presas em cabo de osso.' }),
+  a_barkhide: A({ name: 'Couraça de Casca', classes: null, tier: 3, rarity: 'incomum', stats: { def: 9, maxHp: 25 }, value: 260, look: { body: '#4a3a24', chest: '#6a5a3a', shoulder: '#5a4a30', arm: '#3e3020', cape: '#2a4020' }, desc: 'Casca endurecida em resina, presa com tiras de couro. Qualquer classe veste.' }),
+  h_wolf_hood: H({ name: 'Capuz de Lobo', classes: null, tier: 3, rarity: 'incomum', stats: { def: 4, crit: 0.03, maxHp: 8 }, value: 200, look: { head: 'hood', hood: '#6a6662', mask: '#3a3632' }, desc: 'Pele de lobo cinzento. Os outros lobos hesitam.' }),
+  t_alpha_fang: T({ name: 'Presa do Alfa', classes: null, tier: 3, rarity: 'raro', stats: { atk: 4, mag: 4, crit: 0.05 }, value: 280, desc: 'O dente de Presa-Velha. Ilka o furou e passou um cordão.' }),
+  t_root_heart: T({ name: 'Coração de Raiz', classes: null, tier: 3, rarity: 'raro', stats: { maxHp: 40, def: 3, resMax: 10 }, value: 400, desc: 'Um nó de raiz que ainda pulsa. Tirado do peito de Sythra.' }),
+  t_herb_pouch: T({ name: 'Bolsa de Ervas', classes: null, tier: 2, rarity: 'incomum', stats: { maxHp: 20, resMax: 10 }, value: 150, desc: 'Mirra costurou ervas secas no forro. Cheira a chuva.' }),
+
   // ---------------- Comuns a todas as classes ----------------
   a_padded_coat: A({ name: 'Gibão Acolchoado', classes: null, tier: 1, rarity: 'comum', stats: { def: 4, maxHp: 12 }, value: 70, look: { body: '#7a6a4a', arm: '#6a5a3a', chest: '#a89060' }, desc: 'Qualquer um veste. Ninguém fica bonito.' }),
   h_leather_cap: H({ name: 'Elmo de Couro', classes: null, tier: 1, rarity: 'comum', stats: { def: 2, maxHp: 6 }, value: 45, look: { head: 'cap', helm: '#7a5a38' }, desc: 'Couro fervido e rebites. Melhor que nada.' }),
@@ -96,6 +107,8 @@ export const ITEMS = {
 
   // ---------------- Itens-chave ----------------
   k_amago_vhalor: { type: 'key', name: 'Fragmento de Âmago (Vhalor)', stack: 1, rarity: 'lendário', value: 0, desc: 'Um coração de deus do tamanho de um punho. Ainda bate.' },
+  k_amago_forest: { type: 'key', name: 'Fragmento de Âmago (Floresta)', stack: 1, rarity: 'lendário', value: 0, desc: 'Verde e quente como seiva. Bate devagar, como quem dorme.' },
+  k_scout_map: { type: 'key', name: 'Mapa do Batedor', stack: 1, rarity: 'incomum', value: 0, desc: 'Couro riscado a carvão. Mostra trilhas até as montanhas de Drakmor.' },
   k_tobb_locket: { type: 'key', name: 'Medalhão Encharcado', stack: 1, rarity: 'comum', value: 0, desc: 'Encontrado nas grutas sob o cais. Pertence ao filho de Tobb.' },
 };
 

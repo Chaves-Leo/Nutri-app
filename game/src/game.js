@@ -18,7 +18,7 @@ import { storage } from './core/storage.js';
 import { newProfile, setFlag as pSetFlag } from './systems/profile.js';
 import { addItem, addMaterial, addGold } from './systems/inventory.js';
 import { addXp } from './systems/progression.js';
-import { questStage, startQuest, talkTo, deliver, notifyFlag, notifyKill } from './systems/quests.js';
+import { questStage, startQuest, talkTo, deliver, notifyFlag, notifyKill, resyncQuests } from './systems/quests.js';
 import { saveGame, loadGame } from './systems/save.js';
 import { randInt } from './core/math.js';
 import { attachFx } from './fx.js';
@@ -121,6 +121,21 @@ export class Game {
     this.ui.closeAll();
     const cp = profile.checkpoint;
     this.enterArea(cp.area, cp.spawn, 1);
+    this.unlockStations(true);
+    const fixed = resyncQuests(profile);
+    if (fixed.length) this.handleQuestEvents(fixed);
+  }
+
+  // Estações liberadas pela história (também corrige saves antigos).
+  unlockStations(quiet = false) {
+    const p = this.profile;
+    const want = [];
+    if (p.flags.train_restored) want.push('forest');
+    for (const id of want) {
+      if (p.stations[id] || !REGIONS[id]?.built) continue;
+      p.stations[id] = true;
+      if (!quiet) { this.ui.toast(`O trem agora vai até ${REGIONS[id].station.name} (${REGIONS[id].name}).`, 'good', { title: 'Estação liberada' }); audio.play('train'); }
+    }
   }
 
   // ------------------------------------------------------------------ áreas
@@ -224,7 +239,7 @@ export class Game {
       let news = false;
       for (const [qid, q] of Object.entries(QUESTS)) {
         const st = p.quests[qid];
-        if (!st) { if (q.giver === id && p.level >= (q.giverLevel || 1)) news = true; continue; }
+        if (!st) { if (q.giver === id && p.level >= (q.giverLevel || 1) && (!q.giverAfter || p.quests[q.giverAfter]?.done)) news = true; continue; }
         if (st.done) continue;
         const o = q.stages[st.stage]?.obj;
         if (o && (o.type === 'talk' || o.type === 'deliver') && o.npc === id) {
@@ -239,6 +254,7 @@ export class Game {
   setFlag(f) {
     if (!pSetFlag(this.profile, f)) return false;
     this.handleQuestEvents(notifyFlag(this.profile, f));
+    if (f === 'train_restored') this.unlockStations();
     return true;
   }
 
@@ -322,8 +338,8 @@ export class Game {
     const mats = {};
     for (const dr of def.drops || []) if (Math.random() < dr.chance) mats[dr.mat] = (mats[dr.mat] || 0) + randInt(dr.qty[0], dr.qty[1]);
     this.world.dropLoot(d.x, d.y, gold, mats);
-    if (d.key) pSetFlag(p, d.key);
     this.handleQuestEvents(notifyKill(p, d.id));
+    if (d.key) this.setFlag(d.key);
     if (lv) this.onLevelUp(lv);
   }
 

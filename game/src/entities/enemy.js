@@ -120,7 +120,7 @@ export class Enemy extends Actor {
 
   makeHit() {
     const a = this.d.attack;
-    return { source: this, team: 'enemy', power: this.atk, mult: a.mult, poise: 50, knock: a.knock || [120, -60], crit: 0, critDmg: 1.5, hitstop: 0.05 };
+    return { source: this, team: 'enemy', power: this.atk, mult: a.mult, poise: 50, knock: a.knock || [120, -60], crit: 0, critDmg: 1.5, hitstop: 0.05, status: a.status || null };
   }
 
   meleeCheck(world) {
@@ -267,6 +267,17 @@ export const BEHAVIORS = {
       const vy = (ty - 0.5 * (pr.gravity || 0) * T * T) / T;
       w.addProjectile(new Projectile({ x: sx, y: sy, w: pr.w, h: pr.h, vx, vy: Math.max(-320, Math.min(200, vy)), gravity: pr.gravity || 0, life: pr.life, team: 'enemy', kind: pr.kind, hit: e.makeHit() }));
     },
+    attack() {},
+  },
+  // Planta fixa: não anda, só se vira para o jogador e cospe espinhos em arco.
+  turret: {
+    idle(e, dt) { e.vx = approach(e.vx, 0, 900 * dt); },
+    chase(e, dt, w, dx, dy, dist) {
+      e.vx = approach(e.vx, 0, 900 * dt);
+      e.facing = Math.sign(dx) || e.facing;
+      if (dist <= e.d.attack.range && Math.abs(dy) < 120 && e.cd <= 0) e.startWindup();
+    },
+    strike: (e, w) => BEHAVIORS.ranged.strike(e, w),
     attack() {},
   },
   lunger: {

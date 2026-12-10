@@ -23,7 +23,7 @@ export const vhalor_porto = {
     '##################################################~~~~~~~~##########################',
     '##################################################~~~~~~~~##########################',
   ],
-  spawns: { start: [17, 13], station: [9, 12], east: [80, 10], hilde: [23, 13], taverna: [32, 13] },
+  spawns: { start: [17, 13], station: [9, 12], east: [80, 10], hilde: [23, 13], taverna: [32, 13], guarda: [42, 13] },
   objects: [
     { type: 'decor', kind: 'train', tx: 1, ty: 12 },
     { type: 'station', tx: 11, ty: 12, region: 'vhalor' },
@@ -38,8 +38,9 @@ export const vhalor_porto = {
     { type: 'decor', kind: 'forge', tx: 34, ty: 13 },
     { type: 'npc', id: 'bram', tx: 36, ty: 13 },
     { type: 'decor', kind: 'house', tx: 38, ty: 13, w: 5, h: 6, roof: '#3a2a2a' },
-    { type: 'decor', kind: 'fire', tx: 44, ty: 13 },
-    { type: 'npc', id: 'maren', tx: 42, ty: 13 },
+    { type: 'door', tx: 42, ty: 13, pxc: 672, to: 'vhalor_guarda', spawn: 'entry', label: 'Casa da Guarda', house: true },
+    { type: 'decor', kind: 'fire', tx: 47, ty: 13 },
+    { type: 'npc', id: 'maren', tx: 45, ty: 13 },
     { type: 'decor', kind: 'lamp', tx: 49, ty: 13 },
     { type: 'decor', kind: 'post', tx: 50, ty: 14 }, { type: 'decor', kind: 'post', tx: 57, ty: 14 },
     { type: 'npc', id: 'tobb', tx: 55, ty: 13 },
@@ -257,6 +258,26 @@ export const vhalor_taverna = {
     { type: 'door', tx: 3, ty: 13, to: 'vhalor_porto', spawn: 'taverna', label: 'Porto de Vhalor' },
     { type: 'npc', id: 'corvin', tx: 25, ty: 13 },
     { type: 'npc', id: 'pell', tx: 16, ty: 13 },
+  ],
+  chests: {},
+};
+
+export const vhalor_guarda = {
+  id: 'vhalor_guarda', region: 'vhalor', name: 'Casa da Guarda', music: 'vhalor_town', safe: true, legend, indoor: true, interior: true,
+  map: room(),
+  spawns: { entry: [4, 13] },
+  objects: [
+    { type: 'decor', kind: 'roomwall', tx: 2, ty: 13, w: 30, h: 9, tone: '#46484e', wood: '#2e2a26' },
+    { type: 'decor', kind: 'iwindow', tx: 8, ty: 11, curtain: '#6a1c1c' },
+    { type: 'decor', kind: 'barrel', tx: 10, ty: 13 }, { type: 'decor', kind: 'crate', tx: 11, ty: 13 }, { type: 'decor', kind: 'crate', tx: 11, ty: 12 },
+    { type: 'decor', kind: 'hanglamp', tx: 15, ty: 8, drop: 30 },
+    { type: 'decor', kind: 'table', tx: 15, ty: 13, wide: true },
+    { type: 'decor', kind: 'rug', tx: 14, ty: 13, w: 6, color: '#5a1c1c' },
+    { type: 'decor', kind: 'shelf', tx: 21, ty: 13 },
+    { type: 'decor', kind: 'iwindow', tx: 24, ty: 11, curtain: '#6a1c1c' },
+    { type: 'decor', kind: 'bed', tx: 26, ty: 13, color: '#5a2a2a' },
+    { type: 'door', tx: 3, ty: 13, to: 'vhalor_porto', spawn: 'guarda', label: 'Porto de Vhalor' },
+    { type: 'npc', id: 'huld', tx: 19, ty: 13 },
   ],
   chests: {},
 };

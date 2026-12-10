@@ -81,5 +81,5 @@ export function attachFx(game) {
   on('bossStunned', (d, w) => { w.addText(d.boss.cx, d.boss.y - 12, 'ATORDOADO!', '#ffe080', true); audio.play('parry'); });
   on('bossPhase', (d, w) => { w.camera.shake(6); });
   on('nodeHit', () => audio.play('gather'));
-  on('harvest', (d, w) => w.addText(d.x, d.y - 20, d.mat === 'wood' ? 'MADEIRA' : 'FERRO', d.mat === 'wood' ? '#d8a060' : '#c8d0dc'));
+  on('harvest', (d, w) => w.addText(d.x, d.y - 20, { wood: 'MADEIRA', iron: 'FERRO', diamond: 'DIAMANTE' }[d.mat] || '', { wood: '#d8a060', iron: '#c8d0dc', diamond: '#7ae8f0' }[d.mat] || '#fff'));
 }

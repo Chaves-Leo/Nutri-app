@@ -9,7 +9,7 @@ const COLORS = {
   bolt: ['#c070ff', '#f0d0ff'], burst: ['#b060ff', '#ffe0ff'], orb: ['#8040ff', '#e8c8ff'], ice: ['#7ad8ff', '#e8faff'],
   arrow: ['#d8c090', '#ffffff'], arrowBig: ['#ffe0a0', '#ffffff'], arrowRain: ['#d8c090', '#ffffff'], knife: ['#c8d0e0', '#ffffff'],
   harpoon: ['#8a8a80', '#d0d0c0'], hook: ['#5a6064', '#9aa0a4'], shockwave: ['#9ad8d0', '#e0fff8'], fire: ['#ff8a2a', '#ffe070'],
-  spit: ['#8aff60', '#e0ffd0'], lightning: ['#d0a0ff', '#ffffff'], debris: ['#4a5054', '#7a8084'],
+  spit: ['#8aff60', '#e0ffd0'], thorn: ['#6a8a3a', '#d8e8a0'], spore: ['#b8e060', '#f0ffc0'], root: ['#5a3a20', '#8a6a3a'], lightning: ['#d0a0ff', '#ffffff'], debris: ['#4a5054', '#7a8084'],
 };
 
 export class Projectile extends Entity {
@@ -87,11 +87,11 @@ export class Projectile extends Entity {
     const ang = Math.atan2(this.vy, this.vx);
     const dx = Math.cos(ang), dy = Math.sin(ang);
     switch (this.kind) {
-      case 'arrow': case 'arrowRain': case 'arrowBig': case 'knife': case 'harpoon': {
-        const L = this.kind === 'arrowBig' ? 9 : this.kind === 'harpoon' ? 10 : this.kind === 'knife' ? 4 : 6;
+      case 'arrow': case 'arrowRain': case 'arrowBig': case 'knife': case 'harpoon': case 'thorn': {
+        const L = this.kind === 'arrowBig' ? 9 : this.kind === 'harpoon' ? 10 : this.kind === 'knife' || this.kind === 'thorn' ? 4 : 6;
         thickLine(ctx, x - dx * L, y - dy * L, x + dx * L * 0.6, y + dy * L * 0.6, this.kind === 'arrowBig' ? 2 : 1, this.kind === 'harpoon' ? '#5a4a34' : c0);
         px(ctx, x + dx * L * 0.6 - 1, y + dy * L * 0.6 - 1, 2, 2, c1);
-        if (this.kind !== 'knife') px(ctx, x - dx * L - 1, y - dy * L - 1, 2, 2, this.kind === 'arrowBig' ? '#ff8a3a' : '#a03030');
+        if (this.kind !== 'knife' && this.kind !== 'thorn') px(ctx, x - dx * L - 1, y - dy * L - 1, 2, 2, this.kind === 'arrowBig' ? '#ff8a3a' : '#a03030');
         break;
       }
       case 'hook': {
@@ -123,6 +123,23 @@ export class Projectile extends Entity {
       }
       case 'fire': disc(ctx, x, y, 3, c0); px(ctx, x - 1, y - 1, 2, 2, c1); break;
       case 'debris': px(ctx, x - 3, y - 3, 6, 6, c0); px(ctx, x - 2, y - 3, 3, 2, c1); break;
+      case 'rootspike': {
+        // raiz pontiaguda que brota do chão (cresce rápido e recolhe no fim)
+        const grow = Math.min(1, this.age / 0.12) * Math.min(1, this.life / 0.15);
+        const H = Math.round(this.h * grow), bx = Math.round(this.x - cx), by = Math.round(this.y + this.h - cy);
+        for (let j = 0; j < H; j++) {
+          const half = Math.max(1, Math.round((this.w / 2) * (1 - j / Math.max(1, H)) ));
+          px(ctx, bx + this.w / 2 - half, by - j, half * 2, 1, j % 5 === 0 ? '#3a2412' : '#5a3a20');
+          px(ctx, bx + this.w / 2 - half, by - j, 1, 1, '#8a6a3a');
+        }
+        if (H > 6) for (let k = 0; k < 3; k++) px(ctx, bx + this.w / 2 + (k % 2 ? 3 : -4), by - H * (0.3 + k * 0.2), 3, 1, '#6a8a3a');
+        break;
+      }
+      case 'spore': {
+        const r = 3 + Math.sin(time * 14 + this.x) * 1;
+        disc(ctx, x, y, r + 1, 'rgba(150,200,70,0.45)'); disc(ctx, x, y, r - 1, c0); px(ctx, x - 1, y - 1, 1, 1, c1);
+        break;
+      }
       default: {
         const r = this.kind === 'burst' ? 4 : 3;
         disc(ctx, x, y, r, c0); px(ctx, x - 1, y - 1, 2, 2, c1);
