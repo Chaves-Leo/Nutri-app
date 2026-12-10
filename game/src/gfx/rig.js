@@ -425,6 +425,15 @@ function drawWeapon(ctx, kind, T, hand, angle, s, look, back, P = {}) {
       for (let k = 6; k < 11; k += 2.2) { const q = T(add(add(H0, dir(angle, k * s)), dir(angle + 90, 2.2 * s))); px(ctx, q[0], q[1], 1, 1, '#8a8a90'); }
       break;
     }
+    case 'pick': {
+      LL(-3 * s, 11 * s, w2, wood);
+      const tip = add(H0, dir(angle, 10 * s));
+      const n = dir(angle + 90, 5.5 * s), back = dir(angle, -1.6 * s);
+      const A = T(add(add(tip, n), back)), B = T(add(add(tip, [-n[0], -n[1]]), back)), C = T(tip);
+      thickLine(ctx, C[0], C[1], A[0], A[1], w2, steelD); thickLine(ctx, C[0], C[1], B[0], B[1], w2, steelD);
+      thickLine(ctx, C[0], C[1], A[0], A[1], w1, steel); px(ctx, B[0], B[1], 1, 1, steelL);
+      break;
+    }
     case 'anchor': {
       LL(-4 * s, 17 * s, Math.max(3, Math.round(2 * s)), '#3c4448');
       const tip = add(H0, dir(angle, 17 * s));

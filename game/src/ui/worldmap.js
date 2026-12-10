@@ -18,6 +18,7 @@ export const REGION_POS = {
 export const AREA_POS = {
   vhalor_porto: [-10, 6], vhalor_cais: [8, -2], vhalor_gruta: [2, 14], vhalor_farol: [22, -12],
   forest_gate: [-24, 10], forest_trilha: [-6, 2], forest_toca: [-4, 16], forest_pantano: [12, -6], forest_coracao: [26, -16],
+  drakmor_mine: [-22, 12], drakmor_encosta: [-6, 2], drakmor_galerias: [-2, 16], drakmor_desfiladeiro: [10, -8], drakmor_cume: [24, -18],
 };
 
 const BIOME = {

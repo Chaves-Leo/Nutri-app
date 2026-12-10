@@ -96,4 +96,45 @@ export const QUESTS = {
     ],
     rewards: { xp: 110, gold: 60, items: [['t_herb_pouch', 1], ['c_big_potion', 1]] },
   },
+
+  // ---------------- Região 3 ----------------
+  main_3: {
+    name: 'Cap. 3 — O Ferro Sob a Neve', main: true, region: 'drakmor', giver: 'brenna',
+    stages: [
+      { text: 'Fale com Brenna, a chefe da mina, na Estação da Mina.', obj: { type: 'talk', npc: 'brenna' } },
+      { text: 'Suba a Encosta Gelada e atravesse o Desfiladeiro do Vento até o Cume.', obj: { type: 'flag', flag: 'reached_summit' } },
+      { text: 'Derrote Torrak, o Monte que Anda.', obj: { type: 'flag', flag: 'boss_torrak' } },
+      { text: 'Leve o Fragmento de Âmago até Brenna, na Estação da Mina.', obj: { type: 'talk', npc: 'brenna' } },
+    ],
+    rewards: { xp: 420, gold: 320, mats: { diamond: 2 } },
+  },
+  side_ghouls: {
+    name: 'Seis Pratos Virados', region: 'drakmor', giver: 'tess',
+    stages: [
+      { text: 'Derrote 6 mineiros soterrados na Encosta ou nas Galerias Fundas.', obj: { type: 'kill', enemy: 'ghoul_miner', qty: 6 } },
+      { text: 'Volte ao Refeitório dos Mineiros e fale com Tess.', obj: { type: 'talk', npc: 'tess' } },
+    ],
+    rewards: { xp: 200, gold: 120, items: [['t_miner_lamp', 1], ['c_big_potion', 2]] },
+  },
+  side_ore: {
+    name: 'Ferro para a Forja', region: 'drakmor', giver: 'korr',
+    stages: [{ text: 'Entregue 10 de Ferro a Korr, o ferreiro da Estação da Mina.', obj: { type: 'deliver', mat: 'iron', qty: 10, npc: 'korr' } }],
+    rewards: { xp: 150, gold: 160, items: [['h_miner_helm', 1]] },
+  },
+  side_foreman: {
+    name: 'O Capataz no Escuro', region: 'drakmor', giver: 'korr', giverAfter: 'side_ore', giverLevel: 9,
+    stages: [
+      { text: 'Encontre Gorst, o capataz, no fundo das Galerias Fundas (entrada no meio da Encosta Gelada).', obj: { type: 'flag', flag: 'elite_drakmor_galerias_84' } },
+      { text: 'Conte a Korr o que aconteceu com Gorst.', obj: { type: 'talk', npc: 'korr' } },
+    ],
+    rewards: { xp: 320, gold: 220, items: [['t_frost_core', 1]] },
+  },
+  side_journal: {
+    name: 'Obras da Linha', region: 'drakmor', giver: 'teodor',
+    stages: [
+      { text: 'Procure o diário de Teodor na plataforma mais alta das Galerias Fundas.', obj: { type: 'flag', flag: 'found_journal' } },
+      { text: 'Leve o diário a Teodor, perto do trem na Estação da Mina.', obj: { type: 'talk', npc: 'teodor' } },
+    ],
+    rewards: { xp: 240, gold: 180, mats: { diamond: 1 } },
+  },
 };

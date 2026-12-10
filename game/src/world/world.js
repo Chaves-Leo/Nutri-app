@@ -12,13 +12,14 @@ import { Enemy } from '../entities/enemy.js';
 import { Boss } from '../entities/boss.js';
 import { Grael } from '../entities/bosses/grael.js';
 import { Sythra } from '../entities/bosses/sythra.js';
+import { Torrak } from '../entities/bosses/torrak.js';
 import { HitArea } from '../entities/projectile.js';
-import { NPC, Door, Lantern, Chest, ResourceNode, Sign, Station, KeyItem, Trigger, Pickup } from '../entities/interactables.js';
+import { NPC, Door, Lantern, Chest, ResourceNode, Sign, Station, KeyItem, Trigger, Pickup, Icefall } from '../entities/interactables.js';
 import { bus } from '../core/events.js';
 import { overlap, randInt } from '../core/math.js';
 import { TILE, VIEW_W, VIEW_H, ACTIVE_RANGE } from '../config.js';
 
-export const BOSSES = { grael: Grael, sythra: Sythra };
+export const BOSSES = { grael: Grael, sythra: Sythra, torrak: Torrak };
 
 const bakeCache = new Map();
 function baked(areaId, level, theme, area) {
@@ -58,8 +59,9 @@ export class World {
     this.nearInteract = null;
     this.transitioning = false;
     this.ambient = this.area.cave ? 'rgba(3,5,9,0.80)' : this.theme.ambient;
-    this.rain = []; this.spores = [];
+    this.rain = []; this.spores = []; this.snow = [];
     if (this.theme.weather === 'spores' && !this.area.indoor) for (let i = 0; i < (this.area.cave ? 14 : 34); i++) this.spores.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 6 + Math.random() * 10, ph: Math.random() * 6, big: Math.random() < 0.25 });
+    if (this.theme.weather === 'snow' && !this.area.cave && !this.area.indoor) for (let i = 0; i < 60; i++) this.snow.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 14 + Math.random() * 26, ph: Math.random() * 6, big: Math.random() < 0.3 });
     if (this.theme.weather === 'rain' && !this.area.cave && !this.area.indoor) for (let i = 0; i < 70; i++) this.rain.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 280 + Math.random() * 160 });
     this.populate();
   }
@@ -88,6 +90,7 @@ export class World {
         case 'station': this.interactables.push(new Station(o)); break;
         case 'keyitem': if (!p.flags[o.flag]) this.interactables.push(new KeyItem(o)); break;
         case 'trigger': if (!p.flags[o.flag]) this.interactables.push(new Trigger(o)); break;
+        case 'icefall': this.interactables.push(new Icefall(o)); break;
         case 'boss': {
           if (p.flags['boss_' + o.id]) break;
           const B = BOSSES[o.id];
@@ -281,6 +284,12 @@ export class World {
       if (r.y > VIEW_H) { r.y = -8; r.x = Math.random() * (VIEW_W + 40); }
       if (r.x < -4) r.x += VIEW_W + 8;
     }
+    const wind = this.area.windy ? 38 : 12;
+    for (const f of this.snow) {
+      f.y += f.s * dt * (f.big ? 1.3 : 1); f.ph += dt; f.x += (Math.sin(f.ph * 1.3) * 10 - wind) * dt;
+      if (f.y > VIEW_H + 2) { f.y = -3; f.x = Math.random() * (VIEW_W + 40); }
+      if (f.x < -4) f.x += VIEW_W + 8;
+    }
     for (const sp of this.spores) {
       sp.y -= sp.s * dt; sp.ph += dt; sp.x += Math.sin(sp.ph * 0.9) * 8 * dt + 3 * dt;
       if (sp.y < -4) { sp.y = VIEW_H + 4; sp.x = Math.random() * VIEW_W; }
@@ -313,7 +322,7 @@ export class World {
     if (this.lighting.enabled) {
       const lights = [...this.decor.lights];
       for (const i of this.interactables) if (i.light) lights.push(i.light);
-      for (const p of this.projectiles) if (p.kind !== 'arrow' && p.kind !== 'arrowRain' && p.kind !== 'knife' && p.kind !== 'debris' && p.kind !== 'harpoon' && p.kind !== 'thorn' && p.kind !== 'rootspike') lights.push({ x: p.cx, y: p.cy, r: 34, color: p.kind === 'fire' ? '#ff8a30' : p.kind === 'ice' ? '#7ad8ff' : p.kind === 'spore' ? '#a8ff60' : '#b070ff', intensity: 0.4 });
+      for (const p of this.projectiles) if (p.kind !== 'arrow' && p.kind !== 'arrowRain' && p.kind !== 'knife' && p.kind !== 'debris' && p.kind !== 'harpoon' && p.kind !== 'thorn' && p.kind !== 'rootspike' && p.kind !== 'boulder' && p.kind !== 'shard') lights.push({ x: p.cx, y: p.cy, r: 34, color: p.kind === 'fire' ? '#ff8a30' : p.kind === 'ice' || p.kind === 'icicle' ? '#7ad8ff' : p.kind === 'spore' ? '#a8ff60' : '#b070ff', intensity: 0.4 });
       if (this.tempLights) for (const l of this.tempLights) lights.push(l);
       lights.push({ x: this.player.cx, y: this.player.cy - 4, r: this.area.cave ? 90 : 60, color: '#ffd0a0', intensity: 0.12 });
       this.lighting.render(ctx, this.ambient, lights, cx, cy, t, !lite);
@@ -332,6 +341,10 @@ export class World {
       ctx.strokeStyle = 'rgba(160,190,210,0.28)'; ctx.lineWidth = 1; ctx.beginPath();
       for (const r of this.rain) { ctx.moveTo(Math.round(r.x), Math.round(r.y)); ctx.lineTo(Math.round(r.x - 2), Math.round(r.y + 7)); }
       ctx.stroke();
+    }
+    if (this.snow.length) {
+      ctx.fillStyle = 'rgba(235,242,255,0.75)';
+      for (const f of this.snow) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.big ? 2 : 1, f.big ? 2 : 1);
     }
     if (this.spores.length) {
       for (const sp of this.spores) {

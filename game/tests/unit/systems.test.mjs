@@ -182,6 +182,38 @@ test('floresta: áreas, portas, inimigos e chefe consistentes', async () => {
   assert.ok(forest.some((a) => getLevel(a.id).markers.some((k) => k.ch === 'D')));
 });
 
+test('drakmor: áreas, portas, inimigos, chefe, missões e liberação do trem consistentes', async () => {
+  const { AREAS, resolveSpawn, getLevel } = await import('../../src/world/areas/index.js');
+  const { ENEMIES } = await import('../../src/data/enemies.js');
+  const { REGIONS } = await import('../../src/data/regions.js');
+  const { QUESTS } = await import('../../src/data/quests.js');
+  const { NPCS } = await import('../../src/data/npcs.js');
+  const { SHOPS } = await import('../../src/data/shops.js');
+  const { RECIPES } = await import('../../src/data/recipes.js');
+  const { ITEMS } = await import('../../src/data/items.js');
+  assert.equal(REGIONS.drakmor.built, true);
+  assert.ok(AREAS[REGIONS.drakmor.station.area]);
+  const dk = Object.values(AREAS).filter((a) => a.region === 'drakmor');
+  assert.ok(dk.length >= 6);
+  for (const a of dk) {
+    const lvl = getLevel(a.id);
+    assert.ok(lvl.w > 10 && lvl.h >= 17, a.id);
+    for (const o of a.objects) {
+      if (o.type === 'door') assert.ok(resolveSpawn(o.to, o.spawn), `${a.id} → ${o.to}:${o.spawn}`);
+      if (o.type === 'npc') assert.ok(NPCS[o.id], o.id);
+      if (o.type === 'keyitem') assert.ok(ITEMS[o.item], o.item);
+    }
+    for (const v of Object.values(a.legend)) assert.ok(ENEMIES[v], v);
+    for (const k of Object.keys(a.chests || {})) { const [x, y] = k.split(',').map(Number); assert.ok(lvl.markers.some((m) => m.ch === 'H' && m.tx === x && m.ty === y), `${a.id} baú ${k}`); }
+  }
+  assert.ok(dk.some((a) => a.objects.some((o) => o.type === 'boss' && o.id === 'torrak')));
+  const gal = getLevel('drakmor_galerias');
+  const m = gal.markers.find((k) => k.ch === 'G');
+  assert.equal(QUESTS.side_foreman.stages[0].obj.flag, `elite_drakmor_galerias_${m.tx}`);
+  for (const q of Object.values(QUESTS)) assert.ok(NPCS[q.giver], q.giver);
+  for (const sh of [SHOPS.sel, SHOPS.korr]) for (const r of sh.recipes || []) assert.ok(RECIPES[r] && ITEMS[RECIPES[r].result], r);
+});
+
 test('save: ida e volta, corrupção detectada e sanitização', () => {
   const p = newProfile('archer');
   p.gold = 321; p.materials.iron = 7; p.flags.boss_grael = true;

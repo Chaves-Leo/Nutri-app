@@ -19,7 +19,7 @@ export const REGIONS = {
   },
   drakmor: {
     id: 'drakmor', order: 3, name: 'Montanhas de Drakmor', subtitle: 'O ferro sob a neve',
-    level: '8–12', boss: 'Torrak, o Monte que Anda', bossId: 'torrak', built: false,
+    level: '8–12', boss: 'Torrak, o Monte que Anda', bossId: 'torrak', built: true,
     station: { area: 'drakmor_mine', spawn: 'station', name: 'Estação da Mina' },
     theme: { sky: ['#1a2030', '#5a6a80'], far: '#3a4658', mid: '#2a3444', near: '#1c2430', ground: { top: '#d8e0ea', fill: '#4a505a', dark: '#2a2e36', accent: '#a8b4c4', brick: '#555c66' }, plank: '#5a4a3a', plankDark: '#30281e', water: '#203040', waterTop: '#8ab0c8', ambient: 'rgba(10,14,30,0.45)', weather: 'snow', light: '#9ad8ff', music: 'mountain' },
   },

@@ -115,6 +115,49 @@ export const ENEMIES = {
     attack: { range: 120, windup: 0.5, active: 0.3, recovery: 0.55, mult: 1.35, hb: { x: -4, y: -20, w: 32, h: 20 }, knock: [240, -140], cd: 0.9, lunge: 380, combo: 2, sfx: 'swingHeavy' },
     sprite: { key: 'en_alpha_wolf', kind: 'quad', frameW: 44, frameH: 28, look: { scale: 1.6, body: '#8a8680', belly: '#c8c0b4', bodyDark: '#4a4642', len: 14, height: 6.5, leg: 4.5, head: 3.4, tail: 8, ears: true, eye: '#ff3a20', snout: '#2a2624', spikes: '#d8d0c0' } },
   },
+  // ---------------- Região 3: Montanhas de Drakmor ----------------
+  ghoul_miner: {
+    name: 'Mineiro Soterrado', behavior: 'melee', hp: 92, atk: 21, def: 4, poise: 30, speed: 50, xp: 36, gold: [6, 13],
+    drops: [{ mat: 'iron', chance: 0.35, qty: [1, 2] }], w: 12, h: 26, aggro: 160,
+    attack: { range: 30, windup: 0.5, active: 0.1, recovery: 0.55, mult: 1.1, hb: { x: 0, y: -28, w: 28, h: 26 }, knock: [170, -90], cd: 1.0, lunge: 80, combo: 2, sfx: 'swing' },
+    sprite: { key: 'en_ghoul_miner', kind: 'humanoid', look: { skin: '#8a9aa8', hair: '#2a3038', head: 'cap', helm: '#7a6a3a', body: '#4a4e58', chest: '#6a5a40', arm: '#5a6270', legs: '#2e3038', boots: '#1a1c22', belt: '#3a2a1a', weapon: 'pick', wood: '#5a4a34', steel: '#8a9098', eye: '#9ad8ff' }, base: { lean: 16, aUF: 10, aLF: 30, w: 40, aUB: 5, aLB: 20 }, anims: meleeAnims, genOpt: { aUF: 10, aLF: 30, aUB: 5, armF: 10, lean: 18 } },
+  },
+  frost_hunter: {
+    name: 'Caçador das Neves', behavior: 'ranged', hp: 72, atk: 19, def: 3, poise: 18, speed: 48, xp: 38, gold: [7, 14],
+    drops: [{ mat: 'iron', chance: 0.25, qty: [1, 2] }, { mat: 'wood', chance: 0.3, qty: [1, 2] }], w: 12, h: 26, aggro: 240, keepAway: 125,
+    attack: { range: 230, windup: 0.65, active: 0.05, recovery: 0.6, mult: 1, cd: 1.7, proj: { kind: 'icicle', speed: 290, w: 12, h: 4, oy: -20, gravity: 150, life: 1.6 }, status: { chill: 1 }, sfx: 'swing' },
+    sprite: { key: 'en_frost_hunter', kind: 'humanoid', look: { skin: '#c8a888', hair: '#e0e0e0', head: 'hood', hood: '#d8dce4', mask: '#8a96a8', body: '#9aa4b4', chest: '#c8ccd4', arm: '#8a94a4', legs: '#4a505a', boots: '#2a2c32', belt: '#5a4030', cape: '#b8c0cc', weapon: 'harpoon', wood: '#6a5a44', steel: '#a8e0ff', eye: '#2a3a4a' }, base: { lean: 10, aUF: 30, aLF: 60, w: 100 }, anims: throwAnims, genOpt: { aUF: 30, aLF: 60, armF: 30, lean: 12 } },
+  },
+  goat: {
+    name: 'Bode Chifre-de-Ferro', behavior: 'lunger', hp: 120, atk: 24, def: 5, poise: 70, speed: 80, xp: 40, gold: [5, 11],
+    drops: [{ mat: 'iron', chance: 0.2, qty: [1, 1] }], w: 20, h: 16, aggro: 170,
+    attack: { range: 120, windup: 0.7, active: 0.42, recovery: 0.85, mult: 1.3, hb: { x: -4, y: -17, w: 26, h: 17 }, knock: [330, -190], cd: 1.7, lunge: 360, sfx: 'swingHeavy' },
+    sprite: { key: 'en_goat', kind: 'quad', frameW: 46, frameH: 32, look: { body: '#c8c0b0', belly: '#e8e2d8', bodyDark: '#7a7468', len: 14, height: 8, leg: 5, head: 3.4, tail: 2, horns: '#5a5e66', eye: '#ffb030', snout: '#5a5048' } },
+  },
+  golem: {
+    name: 'Golem de Cascalho', behavior: 'brute', hp: 320, atk: 30, def: 11, poise: 150, speed: 30, xp: 95, gold: [16, 30],
+    drops: [{ mat: 'iron', chance: 0.9, qty: [2, 4] }, { mat: 'diamond', chance: 0.08, qty: [1, 1] }], w: 22, h: 40, aggro: 170,
+    attack: { range: 44, windup: 0.85, active: 0.12, recovery: 0.9, mult: 1.6, hb: { x: -6, y: -44, w: 52, h: 44 }, knock: [300, -180], cd: 1.6, shockwave: true, sfx: 'slam', shake: 5 },
+    sprite: { key: 'en_golem', kind: 'humanoid', look: { scale: 1.5, bulk: 1.75, skin: '#6a7078', hair: null, body: '#5a6068', chest: '#4a5058', shoulder: '#7a828c', arm: '#6a7078', legs: '#4a5058', boots: '#3a3e46', belt: '#3a3e46', weapon: 'club', wood: '#4e535c', eye: '#7ae8ff' }, base: { lean: 10, aUF: 10, aLF: 20, w: 20 }, anims: bruteAnims, genOpt: { aUF: 10, aLF: 20, armF: 10, lean: 12 } },
+  },
+  ice_bat: {
+    name: 'Morcego Glacial', behavior: 'flyer', hp: 42, atk: 17, def: 1, poise: 8, speed: 92, xp: 22, gold: [2, 6],
+    drops: [], w: 14, h: 10, aggro: 210, flying: true,
+    attack: { range: 130, windup: 0.5, active: 0.45, recovery: 0.55, mult: 0.9, hb: { x: -4, y: -14, w: 18, h: 12 }, knock: [100, -50], cd: 1.4, dive: 250, status: { chill: 1 }, sfx: 'swing' },
+    sprite: { key: 'en_ice_bat', kind: 'flyer', frameW: 40, frameH: 30, look: { body: '#4a5a72', wingColor: '#7a9ac0', bodyDark: '#2a3448', headColor: '#5a6a84', eye: '#c8f4ff', wing: 11, bodyLen: 3.2, glowCore: '#a8e8ff' } },
+  },
+  sentinel: {
+    name: 'Sentinela de Pedra', behavior: 'shield', hp: 150, atk: 23, def: 10, poise: 90, speed: 34, xp: 50, gold: [9, 18],
+    drops: [{ mat: 'iron', chance: 0.5, qty: [1, 3] }], w: 14, h: 28, aggro: 160,
+    attack: { range: 28, windup: 0.55, active: 0.12, recovery: 0.7, mult: 1.2, hb: { x: 0, y: -28, w: 24, h: 26 }, knock: [240, -100], cd: 1.3, lunge: 120, sfx: 'swingHeavy' },
+    sprite: { key: 'en_sentinel', kind: 'humanoid', look: { scale: 1.1, skin: '#7a808a', head: 'helm', helm: '#6a707a', plume: '#3a7a9a', body: '#5a606a', chest: '#8a909a', shoulder: '#9aa0aa', arm: '#6a707a', legs: '#4a505a', boots: '#30343a', offhand: 'shield', shield: '#5a606a', shieldDark: '#3a3e46', shieldBoss: '#7ad8ff', weapon: null, eye: '#7ae8ff' }, base: { lean: 10, aUB: 80, aLB: 92, aUF: 10, aLF: 30 }, anims: bashAnims, genOpt: { aUF: 10, aLF: 30, aUB: 80, armF: 10, lean: 12 } },
+  },
+  foreman: {
+    name: 'Gorst, o Capataz', elite: true, behavior: 'melee', hp: 900, atk: 27, def: 9, poise: 220, speed: 56, xp: 340, gold: [110, 160],
+    drops: [{ mat: 'diamond', chance: 1, qty: [2, 2] }, { mat: 'iron', chance: 1, qty: [4, 6] }], w: 16, h: 34, aggro: 180,
+    attack: { range: 36, windup: 0.55, active: 0.12, recovery: 0.55, mult: 1.45, hb: { x: 0, y: -38, w: 36, h: 36 }, knock: [260, -140], cd: 0.9, lunge: 110, combo: 3, sfx: 'swingHeavy' },
+    sprite: { key: 'en_foreman', kind: 'humanoid', look: { scale: 1.3, bulk: 1.35, skin: '#8a9aa8', hair: '#1a1e24', beard: '#c8d0d8', head: 'cap', helm: '#a08a3a', body: '#3a3e48', chest: '#5a4a30', shoulder: '#7a7a80', arm: '#6a7684', legs: '#2a2c34', boots: '#16181e', belt: '#6a4a20', cape: '#2a3040', weapon: 'pick', wood: '#4a3a28', steel: '#b8c8d8', eye: '#7ae8ff' }, base: { lean: 12, aUF: 20, aLF: 60, w: 110 }, anims: meleeAnims, genOpt: { aUF: 20, aLF: 60, armF: 20, lean: 12 } },
+  },
 };
 
 export function enemyDef(id) { return ENEMIES[id] || null; }

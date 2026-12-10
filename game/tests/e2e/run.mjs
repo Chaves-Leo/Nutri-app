@@ -106,6 +106,30 @@ try {
   await g(() => window.__game.game.talkToNpc('vessa')); await sleep(150); await advance();
   check('Cap. 2 concluído com Vessa', await g(() => window.__game.game.profile.quests.main_2?.done));
 
+  // Região 3: trem até Drakmor, todas as áreas e o chefe Torrak
+  await sleep(600);
+  check('Estação de Drakmor liberada', await g(() => !!window.__game.game.profile.stations.drakmor));
+  await g(() => { const G = window.__game.game; G.ui.closeAll(); G.mode = 'play'; G.travelByTrain('drakmor'); }); await sleep(1500);
+  s = await st(); check('Trem leva à Estação da Mina', s.area === 'drakmor_mine', s.area);
+  await g(() => window.__game.game.talkToNpc('brenna')); await sleep(150); await advance();
+  check('Cap. 3 começa com Brenna', await g(() => window.__game.game.profile.quests.main_3?.stage === 1));
+  for (const [a, sp] of [['drakmor_encosta', 'west'], ['drakmor_galerias', 'entry'], ['drakmor_desfiladeiro', 'west'], ['drakmor_refeitorio', 'entry']]) {
+    await g(([a, sp]) => window.__game.game.travelTo(a, sp, 0), [a, sp]); await sleep(1300);
+    s = await st(); check(`Área ${a} carrega`, s.area === a && s.mode !== 'title', s.mode);
+  }
+  await g(() => window.__game.game.setFlag('reached_summit'));
+  await g(() => window.__game.game.travelTo('drakmor_cume', 'entry', 1)); await sleep(1300);
+  await g(() => window.__game.game.world.placePlayer(15, 13, 1)); await sleep(400); await advance(); await sleep(300);
+  check('Torrak desperta ao entrar na arena', await g(() => !!window.__game.game.world.boss?.active));
+  await g(() => { const G = window.__game.game; const B = G.world.boss; B.hp = 1; B.invuln = 0; B.receive({ source: G.player, team: 'player', power: 999, mult: 1, dir: 1, kind: 'melee' }, G.world); });
+  await sleep(3300);
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('Enter'); await sleep(200); await advance(); }
+  const tk = await g(() => { const p = window.__game.game.profile; return [p.flags.boss_torrak, p.quests.main_3?.stage, p.items.some((i) => i.id === 'k_amago_drakmor'), p.materials.vibranium]; });
+  check('Torrak derrotado entrega o Âmago e o primeiro vibranium', tk[0] && tk[1] === 3 && tk[2] && tk[3] >= 1, JSON.stringify(tk));
+  await g(() => { const G = window.__game.game; G.ui.closeAll(); G.mode = 'play'; G.travelTo('drakmor_mine', 'start', 0); }); await sleep(1400);
+  await g(() => window.__game.game.talkToNpc('brenna')); await sleep(150); await advance();
+  check('Cap. 3 concluído com Brenna', await g(() => window.__game.game.profile.quests.main_3?.done));
+
   // Save e "Continuar"
   await page.reload(); await sleep(700);
   await page.keyboard.press('Enter'); await sleep(1400);

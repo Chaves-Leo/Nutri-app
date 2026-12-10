@@ -1,9 +1,10 @@
 // Registro de áreas. Cada região exporta suas áreas; o jogo carrega uma área por vez.
 import * as vhalor from './vhalor.js';
 import * as forest from './forest.js';
+import * as drakmor from './drakmor.js';
 import { Level } from '../level.js';
 
-export const AREAS = { ...vhalor, ...forest };
+export const AREAS = { ...vhalor, ...forest, ...drakmor };
 
 const levelCache = new Map();
 export function getLevel(areaId) {

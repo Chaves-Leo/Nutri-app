@@ -555,5 +555,94 @@ const DECOR = {
     for (const side of [-1, 1]) for (let k = 0; k < 4; k++) thickLine(ctx, x + side * 24, base - 230 + k * 30, x + side * (70 + k * 20), base - 250 + k * 26, 3, bark[2]);
   },
 
+  // ---------------- Drakmor ----------------
+  pine(ctx, x, base, th, o, r) {
+    const hgt = (o.h || 6) * TILE, w = (o.w || 3) * TILE;
+    const bark = ['#1a120c', '#2a1e14', '#3a2a1c'];
+    px(ctx, x + w / 2 - 3, base - hgt * 0.35, 6, hgt * 0.35, bark[1]); px(ctx, x + w / 2 - 3, base - hgt * 0.35, 2, hgt * 0.35, bark[2]);
+    const tiers = 5;
+    for (let k = 0; k < tiers; k++) {
+      const ty0 = base - hgt * 0.22 - k * hgt * 0.16, half = (w / 2 + 6) * (1 - k / (tiers + 1));
+      const cx0 = x + w / 2;
+      poly(ctx, [[cx0 - half, ty0], [cx0, ty0 - hgt * 0.28], [cx0 + half, ty0]], '#142a26');
+      poly(ctx, [[cx0 - half + 3, ty0 - 1], [cx0, ty0 - hgt * 0.26], [cx0, ty0 - 1]], '#1e3a32');
+      // neve nas pontas
+      poly(ctx, [[cx0 - half, ty0], [cx0 - half * 0.4, ty0 - 4], [cx0 + half * 0.1, ty0 - 2], [cx0 + half, ty0], [cx0 + half * 0.3, ty0 + 1]], '#d8e4f0');
+      px(ctx, cx0 - half * 0.6, ty0 - 2, Math.max(2, half * 0.5), 1, '#f4f8ff');
+    }
+    poly(ctx, [[x + w / 2 - 3, base - hgt * 0.95], [x + w / 2, base - hgt - 2], [x + w / 2 + 3, base - hgt * 0.95]], '#e8f0f8');
+    if (r() < 0.6) ellipse(ctx, x + w / 2 + 4, base - 2, 12, 3, '#c8d4e2');
+  },
+  minecart(ctx, x, base) {
+    px(ctx, x - 4, base - 2, 34, 2, '#3a3a40'); px(ctx, x - 4, base - 2, 34, 1, '#6a6a72');
+    poly(ctx, [[x, base - 18], [x + 26, base - 18], [x + 23, base - 6], [x + 3, base - 6]], '#4a3a2a');
+    px(ctx, x, base - 18, 26, 2, '#7a6a50'); px(ctx, x + 2, base - 15, 22, 1, '#3a2a1c');
+    for (const dx of [6, 18]) { disc(ctx, x + dx + 1, base - 4, 3, '#1c1c20'); px(ctx, x + dx, base - 5, 2, 2, '#6a6a72'); }
+    for (let k = 0; k < 5; k++) { px(ctx, x + 4 + k * 4, base - 22 + (k % 2), 4, 4, k % 2 ? '#5a6068' : '#4a5058'); }
+    px(ctx, x + 10, base - 22, 2, 2, '#7ae8f0');
+  },
+  rails(ctx, x, base, th, o) {
+    const w = (o.w || 6) * TILE;
+    for (let k = 0; k < w; k += 6) px(ctx, x + k, base - 2, 4, 2, '#3a2a1c');
+    px(ctx, x, base - 3, w, 1, '#6a6a72');
+  },
+  crystal(ctx, x, base, th, o, r, lights) {
+    const c = o.color || '#7ad8ff', d = shade(c, -0.4), l = shade(c, 0.5);
+    const shards = [[4, 18, -0.2], [9, 26, 0.05], [14, 14, 0.3]];
+    for (const [dx, hh, lean] of shards) {
+      const bx = x + dx, tipx = bx + lean * hh;
+      poly(ctx, [[bx - 3, base], [tipx, base - hh], [bx + 3, base]], d);
+      poly(ctx, [[bx - 1, base], [tipx, base - hh + 2], [bx + 2, base]], c);
+      px(ctx, tipx, base - hh + 3, 1, Math.round(hh * 0.4), l);
+    }
+    lights.push({ x: x + 9, y: base - 14, r: 44, color: c, flicker: 0.04, intensity: 0.45 });
+  },
+  brazier(ctx, x, base, th, o, r, lights, em) {
+    px(ctx, x + 6, base - 14, 4, 14, '#2a2a30'); px(ctx, x + 3, base - 2, 10, 2, '#3a3a42');
+    poly(ctx, [[x, base - 20], [x + 16, base - 20], [x + 13, base - 13], [x + 3, base - 13]], '#3a3a42');
+    px(ctx, x, base - 21, 16, 1, '#6a6a72');
+    px(ctx, x + 3, base - 22, 10, 2, '#ff8a2a');
+    lights.push({ x: x + 8, y: base - 24, r: 74, color: '#ff9a40', flicker: 0.25 });
+    em.push({ kind: 'fire', x: x + 8, y: base - 22, rate: 18 });
+  },
+  timber(ctx, x, base, th, o) {
+    // escoramento de mina: dois pilares e uma viga
+    const h = (o.h || 5) * TILE, w = (o.w || 4) * TILE, c = '#4a3622', d = '#2a1e12';
+    vbeam(ctx, x, base - h, 6, h, c); vbeam(ctx, x + w - 6, base - h, 6, h, c);
+    beam(ctx, x - 3, base - h - 6, w + 6, 6, c);
+    thickLine(ctx, x + 6, base - h + 10, x + 16, base - h, 2, d); thickLine(ctx, x + w - 6, base - h + 10, x + w - 16, base - h, 2, d);
+  },
+  mine_mouth(ctx, x, base, th) {
+    // entrada de mina na encosta, centrada no tile (a porta 'cave' desenha o vão escuro por cima)
+    const c = x + 8;
+    poly(ctx, [[c - 40, base], [c - 26, base - 52], [c + 22, base - 58], [c + 40, base]], shade(th.ground.fill, -0.15));
+    px(ctx, c - 18, base - 40, 36, 40, '#08090c');
+    vbeam(ctx, c - 22, base - 42, 6, 42, '#4a3622'); vbeam(ctx, c + 16, base - 42, 6, 42, '#4a3622');
+    beam(ctx, c - 26, base - 48, 52, 7, '#5a4228');
+    poly(ctx, [[c - 28, base - 48], [c, base - 56], [c + 28, base - 48]], '#d8e4f0');
+  },
+  icewall(ctx, x, base, th, o) {
+    const h = (o.h || 4) * TILE;
+    for (let k = 0; k < 7; k++) {
+      const hh = h * (0.5 + ((k * 37) % 50) / 100), bx = x + k * 5;
+      poly(ctx, [[bx, base], [bx + 2.5, base - hh], [bx + 5, base]], k % 2 ? '#5a8aa8' : '#7ab0cc');
+      px(ctx, bx + 2, base - hh + 4, 1, hh * 0.5, '#d8f4ff');
+    }
+  },
+  banner(ctx, x, base, th, o) {
+    const c = o.color || '#2a4a6a';
+    px(ctx, x + 7, base - 52, 2, 52, '#2a2a30');
+    poly(ctx, [[x + 9, base - 50], [x + 24, base - 50], [x + 24, base - 26], [x + 16, base - 31], [x + 9, base - 26]], c);
+    px(ctx, x + 14, base - 44, 6, 6, '#c8d8e8'); px(ctx, x + 16, base - 46, 2, 10, '#c8d8e8');
+  },
+  giant_bones(ctx, x, base) {
+    // costelas de um gigante de pedra antigo, meio enterradas na neve
+    for (let k = 0; k < 5; k++) {
+      const bx = x + k * 14;
+      for (let j = 0; j < 30 - Math.abs(k - 2) * 5; j++) px(ctx, bx + Math.round(Math.sin(j / 9) * 6), base - j, 4, 1, j % 6 ? '#8a8e96' : '#6a6e76');
+    }
+    ellipse(ctx, x + 30, base - 2, 40, 4, '#c8d4e2');
+  },
+
   rock(ctx, x, base, th) { ellipse(ctx, x + 8, base - 5, 9, 6, shade(th.ground.fill, -0.2)); ellipse(ctx, x + 7, base - 6, 7, 4, th.ground.fill); },
 };

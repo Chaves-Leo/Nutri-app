@@ -9,7 +9,7 @@ const COLORS = {
   bolt: ['#c070ff', '#f0d0ff'], burst: ['#b060ff', '#ffe0ff'], orb: ['#8040ff', '#e8c8ff'], ice: ['#7ad8ff', '#e8faff'],
   arrow: ['#d8c090', '#ffffff'], arrowBig: ['#ffe0a0', '#ffffff'], arrowRain: ['#d8c090', '#ffffff'], knife: ['#c8d0e0', '#ffffff'],
   harpoon: ['#8a8a80', '#d0d0c0'], hook: ['#5a6064', '#9aa0a4'], shockwave: ['#9ad8d0', '#e0fff8'], fire: ['#ff8a2a', '#ffe070'],
-  spit: ['#8aff60', '#e0ffd0'], thorn: ['#6a8a3a', '#d8e8a0'], spore: ['#b8e060', '#f0ffc0'], root: ['#5a3a20', '#8a6a3a'], lightning: ['#d0a0ff', '#ffffff'], debris: ['#4a5054', '#7a8084'],
+  spit: ['#8aff60', '#e0ffd0'], thorn: ['#6a8a3a', '#d8e8a0'], spore: ['#b8e060', '#f0ffc0'], root: ['#5a3a20', '#8a6a3a'], lightning: ['#d0a0ff', '#ffffff'], debris: ['#4a5054', '#7a8084'], icicle: ['#9ad8f0', '#f0fcff'], boulder: ['#5a5e66', '#8a909a'], shard: ['#7a8088', '#c8e8ff'],
 };
 
 export class Projectile extends Entity {
@@ -123,6 +123,23 @@ export class Projectile extends Entity {
       }
       case 'fire': disc(ctx, x, y, 3, c0); px(ctx, x - 1, y - 1, 2, 2, c1); break;
       case 'debris': px(ctx, x - 3, y - 3, 6, 6, c0); px(ctx, x - 2, y - 3, 3, 2, c1); break;
+      case 'icicle': {
+        // estalactite de gelo: ponta na direção do movimento
+        thickLine(ctx, x - dx * 7, y - dy * 7, x + dx * 6, y + dy * 6, this.w > 12 ? 3 : 2, c0);
+        thickLine(ctx, x - dx * 5, y - dy * 5 - 1, x + dx * 4, y + dy * 4 - 1, 1, c1);
+        px(ctx, x + dx * 7, y + dy * 7, 1, 1, '#ffffff');
+        break;
+      }
+      case 'boulder': {
+        const r = this.w / 2;
+        disc(ctx, x, y, r, '#2e3238'); disc(ctx, x - 1, y - 1, r - 1, c0);
+        disc(ctx, x - r * 0.35, y - r * 0.35, r * 0.45, c1);
+        const a = time * 8 * Math.sign(this.vx || 1);
+        px(ctx, x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, 2, 2, '#3a3e46');
+        px(ctx, x + Math.cos(a + 2.4) * r * 0.6, y + Math.sin(a + 2.4) * r * 0.6, 2, 1, '#9ad8f0');
+        break;
+      }
+      case 'shard': px(ctx, x - 2, y - 2, 4, 4, c0); px(ctx, x - 1, y - 2, 2, 1, c1); break;
       case 'rootspike': {
         // raiz pontiaguda que brota do chão (cresce rápido e recolhe no fim)
         const grow = Math.min(1, this.age / 0.12) * Math.min(1, this.life / 0.15);

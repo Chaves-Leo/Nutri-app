@@ -229,12 +229,13 @@ export const NPCS = {
           lines: [
             ['Vessa', 'Está batendo... mais devagar que antes, mas está batendo.'],
             ['Vessa', 'Leve-o. A floresta vai sarar sozinha agora, sem ninguém sugando o coração dela.'],
-            ['Vessa', 'Os trilhos para Drakmor ainda estão soterrados. Quando abrirem, o trem te leva às montanhas.'],
+            ['Vessa', 'Com dois corações na caldeira, o trem tem força para abrir caminho na neve. Os trilhos até Drakmor estão livres.'],
+            ['Vessa', 'Lá em cima, procure Brenna, a chefe da mina. Se o Maquinista passou pelas montanhas, ela viu.'],
           ],
-          actions: [{ quest: 'talk', id: 'main_2' }],
+          actions: [{ quest: 'talk', id: 'main_2' }, { flag: 'tracks_drakmor' }],
         };
       }
-      return { lines: [['Vessa', 'A Parada é sua casa também, juramentado. Pelo menos até a próxima maré.']] };
+      return { lines: [['Vessa', 'A Parada é sua casa também, juramentado. O trem já sobe até Drakmor: use a estação quando quiser.']], actions: [{ open: 'travel' }] };
     },
   },
 
@@ -301,6 +302,131 @@ export const NPCS = {
       return { lines: [['Mirra', 'Ervas não curam tudo. Mas curam mais do que a maioria das espadas.']] };
     },
   },
+
+  // ---------------------------------------------------------------- Região 3: Estação da Mina
+  brenna: {
+    name: 'Brenna', title: 'Chefe da Mina',
+    look: { skin: '#c8987a', hair: '#8a3a1a', head: 'cap', helm: '#7a6a3a', body: '#5a4a3a', chest: '#8a6a4a', shoulder: '#6a6e76', arm: '#5a4a3a', legs: '#3a3028', boots: '#1e1a16', belt: '#3a2a1a', cape: '#4a3a5a', bulk: 1.15, weapon: 'pick', wood: '#5a4a34', steel: '#9aa0a8' },
+    talk(q) {
+      const s = q.stage('main_3');
+      if (s === -1 || s === 0) {
+        return {
+          lines: [
+            ['Brenna', 'Um trem subindo a serra. Achei que nunca mais ia ouvir esse apito.'],
+            ['Brenna', 'Você chegou numa hora ruim, juramentado. O Monte acordou.'],
+            [P, 'O Monte?'],
+            ['Brenna', 'Torrak. A montanha que anda. Dormiu trezentos anos com o Âmago no peito, e a gente cavava em volta dele como formiga em volta de um boi.'],
+            ['Brenna', 'Faz um mês, um homem de casaco de maquinista subiu com uma menina. Foram até o Cume. Desde então, Torrak anda, e cada passo dele derruba uma galeria.'],
+            ['Brenna', 'Suba a Encosta, atravesse o Desfiladeiro do Vento e chegue ao Cume. Se puder acalmar o Monte... acalme. Se não puder, derrube.'],
+          ],
+          actions: [{ quest: 'start', id: 'main_3' }, { quest: 'talk', id: 'main_3' }],
+        };
+      }
+      if (s === 1 || s === 2) return { lines: [['Brenna', 'Encosta, depois o Desfiladeiro, depois o Cume. Quando o chão brilhar vermelho, é gelo caindo: corra.'], ['Brenna', 'Korr forja com diamante. As Galerias Fundas, no meio da Encosta, ainda têm veio, se você tiver estômago para descer.']] };
+      if (s === 3) {
+        return {
+          lines: [
+            ['Brenna', 'O apito da caldeira mudou de tom. É o coração do Monte, não é?'],
+            [P, 'Havia um cravo de ferro no peito dele. Alguém prendeu ali de propósito.'],
+            ['Brenna', 'O Maquinista. Ele não rouba os corações: ele os amarra à Linha, como quem atrela um boi.'],
+            ['Brenna', 'Os trilhos para a Forja do Abismo passam por dentro da montanha, e a avalanche fechou tudo. Meus mineiros vão cavar, mas vai levar tempo.'],
+            ['Brenna', 'Até lá, a mina é sua. Coma no refeitório, afie a lâmina com o Korr. Você mereceu.'],
+          ],
+          actions: [{ quest: 'talk', id: 'main_3' }],
+        };
+      }
+      return { lines: [['Brenna', 'Meus mineiros estão cavando o túnel da Forja. Pedra por pedra. Quando abrir, você vai ser o primeiro a saber.']] };
+    },
+  },
+
+  korr: {
+    name: 'Korr', title: 'Mestre-Ferreiro',
+    look: { skin: '#a8785a', hair: '#1a1a1a', beard: '#c8c8c8', body: '#3a3a42', chest: '#5a3a22', arm: '#a8785a', legs: '#2a2a30', belt: '#2a1a10', bulk: 1.4, weapon: 'club', wood: '#5a5a66' },
+    talk(q) {
+      const o = q.stage('side_ore'), f = q.stage('side_foreman');
+      if (o === -1) {
+        return {
+          lines: [['Korr', 'A avalanche soterrou meu estoque inteiro. Tenho diamante, mas sem ferro não faço nem prego.'], ['Korr', 'Traga 10 de Ferro e eu te dou um capacete que já salvou mais cabeças do que eu consigo contar. Enquanto isso, forja?']],
+          actions: [{ quest: 'start', id: 'side_ore' }, { open: 'forge', id: 'korr' }],
+        };
+      }
+      if (o === 0) {
+        if (q.mat('iron') >= 10) return { lines: [['Korr', 'Isso sim é ferro. Pegue o capacete, que eu volto ao trabalho.']], actions: [{ quest: 'deliver', id: 'side_ore' }, { open: 'forge', id: 'korr' }] };
+        return { lines: [['Korr', `Faltam ${10 - q.mat('iron')} de Ferro. A Encosta e as Galerias têm veio. Sel também vende, caro.`]], actions: [{ open: 'forge', id: 'korr' }] };
+      }
+      if (f === -1 && q.level >= 9) {
+        return {
+          lines: [
+            ['Korr', 'Gorst era meu capataz. Desceu nas Galerias Fundas para tirar a equipe quando o Monte acordou. Não voltou.'],
+            ['Korr', 'Dizem que ainda tem gente lá embaixo batendo picareta no escuro. Gente que não respira.'],
+            ['Korr', 'Se for o Gorst... dê descanso a ele. Ele ia preferir assim.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_foreman' }, { quest: 'talk', id: 'side_foreman' }, { open: 'forge', id: 'korr' }],
+        };
+      }
+      if (f === 1) return { lines: [['Korr', '...Então ele descansou.'], ['Korr', 'A picareta dele tinha uma pedra de gelo que nunca derreteu. Arranquei para você. Use bem.']], actions: [{ quest: 'talk', id: 'side_foreman' }, { open: 'forge', id: 'korr' }] };
+      return { lines: [['Korr', 'Diamante corta. Vibranium canta. Se um dia achar vibranium, traga: levo qualquer arma ao nível máximo.']], actions: [{ open: 'forge', id: 'korr' }] };
+    },
+  },
+
+  sel: {
+    name: 'Sel', title: 'Intendente',
+    look: { skin: '#e0b898', hair: '#3a3a4a', head: 'hood', hood: '#4a5a72', body: '#4a5a72', robe: '#3a4a62', arm: '#4a5a72', legs: '#2a2a32', belt: '#a08a3a', weapon: null },
+    talk() { return { lines: [['Sel', 'Poções, piche, ferro e o único diamante à venda nesta serra. Preço de montanha.']], actions: [{ open: 'shop', id: 'sel' }] }; },
+  },
+
+  teodor: {
+    name: 'Teodor', title: 'Engenheiro Aposentado',
+    look: { skin: '#d8b898', hair: '#e8e8e8', beard: '#e8e8e8', body: '#3a3a3a', chest: '#a08a5a', arm: '#3a3a3a', legs: '#2a2420', belt: '#5a3a1a', weapon: null },
+    talk(q) {
+      const s = q.stage('side_journal');
+      if (s === -1) {
+        return {
+          lines: [
+            ['Teodor', 'Esta estação fui eu que desenhei. Há trinta anos. Junto com um rapaz brilhante chamado Varek.'],
+            [P, 'Varek?'],
+            ['Teodor', 'Vocês o chamam de Maquinista agora. Na época ele só queria que os trens andassem.'],
+            ['Teodor', 'Deixei meu diário de obra nas Galerias Fundas, na plataforma mais alta. Se ainda existir, traga. Tem coisa ali que eu não lembro mais... e coisa que eu queria esquecer.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_journal' }],
+        };
+      }
+      if (s === 0) return { lines: [['Teodor', 'As Galerias ficam na entrada de mina, no meio da Encosta. O diário estava na plataforma mais alta, perto do veio de diamante.']] };
+      if (s === 1) {
+        return {
+          lines: [
+            ['Teodor', '...Minha letra. Meu Deus, como eu era jovem.'],
+            ['Teodor', 'Aqui. "A Linha não é uma ferrovia. É um circuito. Cada estação é uma câmara, cada Âmago é um pistão, e no fim da Linha fica o Trono."'],
+            ['Teodor', '"Falta uma peça", escreveu Varek. "Alguém que segure o fogo sem se queimar." Eu achei que era metáfora.'],
+            ['Teodor', 'Fique com isto. E com este diamante, que guardei para um dia ruim. Hoje é um.'],
+          ],
+          actions: [{ quest: 'talk', id: 'side_journal' }],
+        };
+      }
+      return { lines: [['Teodor', 'Os trens ainda são bonitos, sabia? Mesmo agora. É isso que dói.']] };
+    },
+  },
+
+  tess: {
+    name: 'Tess', title: 'Cozinheira',
+    look: { skin: '#e0b090', hair: '#d8c070', body: '#6a4a3a', robe: '#5a3a2a', arm: '#6a4a3a', legs: '#2a2220', belt: '#e8e0d0', bulk: 1.2, weapon: null },
+    talk(q) {
+      const s = q.stage('side_ghouls');
+      if (s === -1) {
+        return {
+          lines: [
+            ['Tess', 'Senta, come alguma coisa. Ensopado de bode. Não pergunte qual bode.'],
+            ['Tess', 'A equipe do Gorst comia aqui todo dia. Agora eles andam pela Encosta e pelas Galerias com a pele azul e os olhos acesos.'],
+            ['Tess', 'Derrube seis deles. Não por vingança. Para que parem de andar.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_ghouls' }],
+        };
+      }
+      if (s === 0) return { lines: [['Tess', `Faltam ${Math.max(0, 6 - q.progress('side_ghouls'))}. Eles atacam duas vezes seguidas: bloqueie a primeira e espere a segunda.`]] };
+      if (s === 1) return { lines: [['Tess', 'Obrigada. Vou deixar seis pratos virados na mesa hoje.'], ['Tess', 'Leve a lamparina do Gorst. E duas poções. Você vai precisar mais do que eles.']], actions: [{ quest: 'talk', id: 'side_ghouls' }] };
+      return { lines: [['Tess', 'Sempre tem ensopado. Sempre. É a única regra desta cozinha.']] };
+    },
+  },
 };
 
 // Diálogos de cena (chefes, eventos)
@@ -328,6 +454,18 @@ export const SCENES = {
     [P, 'O Maquinista esteve aqui. E a menina?'],
     ['Sythra', 'Chorava... pelas árvores. Ele a chamava de chave.'],
   ],
+  torrak_intro: [
+    ['Torrak', 'PEQUENO. QUENTE. MAIS UM QUE VEM CAVAR.'],
+    ['Torrak', 'O HOMEM DE FERRO CRAVOU ISTO EM MIM. AGORA A MONTANHA DÓI. A MONTANHA ANDA.'],
+    ['Torrak', 'SE VOCÊ QUER O CORAÇÃO... SUBA EM MIM E TIRE.'],
+  ],
+  torrak_phase2: [['Torrak', 'O GELO ESTÁ RACHANDO... EU ESTOU RACHANDO!']],
+  torrak_death: [
+    ['Torrak', 'Ah... o cravo saiu. Faz silêncio de novo.'],
+    [P, 'O Maquinista. Para onde ele foi?'],
+    ['Torrak', 'Para baixo. Para o fogo. A menina segurava o meu coração com as mãos nuas... e não se queimou.'],
+  ],
+  journal_found: [[P, 'Um diário de couro, duro de gelo. Na capa: "Obras da Linha — T. e V." Teodor vai querer ver isto.']],
   scout_map_found: [[P, 'Um mapa de couro preso entre as raízes. Trilhas até as montanhas. Dag vai querer ver isto.']],
   train_locked: [['Odo', 'Sem o Âmago a caldeira não acende. Primeiro o Farol, Aren.']],
 };

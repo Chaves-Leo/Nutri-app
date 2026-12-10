@@ -54,4 +54,26 @@ export const SHOPS = {
     recipes: ['r_rootcleaver', 'r_thornwood', 'r_exile_bow', 'r_wolfbite', 'r_barkhide', 'r_wolf_hood',
       'r_blackiron', 'r_tidecaller', 'r_recurve', 'r_fangs', 'r_balm', 'r_flask'],
   },
+  sel: {
+    id: 'sel', name: 'Sel', title: 'Intendente da Mina', kind: 'general', region: 'drakmor', buys: true,
+    greeting: 'Tudo aqui sobe de carrinho. Por isso custa o que custa.',
+    stock: [
+      { item: 'c_potion', price: 25 },
+      { item: 'c_big_potion', price: 65 },
+      { item: 'c_resin_balm', price: 12 },
+      { item: 'c_fire_flask', price: 36 },
+      { mat: 'wood', price: 7 },
+      { mat: 'iron', price: 20 },
+      { mat: 'diamond', price: 170 },
+      { item: 'h_miner_helm', price: 240, req: { level: 7 } },
+      { item: 't_iron_ring', price: 85 },
+    ],
+  },
+  korr: {
+    id: 'korr', name: 'Korr', title: 'Mestre-Ferreiro de Drakmor', kind: 'smith', region: 'drakmor', buys: false, forge: true, maxUpgrade: 5,
+    greeting: 'Diamante, ferro e paciência. Das três coisas, a paciência é a mais rara.',
+    stock: [],
+    recipes: ['r_drakmor_hammer', 'r_crystal_scepter', 'r_diamond_bow', 'r_diamond_fangs', 'r_frostiron', 'r_miner_helm',
+      'r_rootcleaver', 'r_thornwood', 'r_exile_bow', 'r_wolfbite', 'r_barkhide', 'r_balm', 'r_flask'],
+  },
 };

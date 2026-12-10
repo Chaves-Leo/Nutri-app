@@ -8,6 +8,8 @@ import { moveBody } from '../world/level.js';
 import { px, disc } from '../gfx/pixel.js';
 import { TILE } from '../config.js';
 import { overlap } from '../core/math.js';
+import { Projectile } from './projectile.js';
+import { bus } from '../core/events.js';
 
 const feet = (ty) => (ty + 1) * TILE;
 
@@ -240,6 +242,26 @@ export class Trigger extends Interactable {
   update(dt, world) {
     if (this.fired) return;
     if (overlap(this, world.player)) { this.fired = true; world.game.setFlag(this.o.flag); }
+  }
+}
+
+// Gelo instável: enquanto o jogador atravessa a faixa, estalactites caem perto dele (com aviso no chão).
+export class Icefall extends Interactable {
+  constructor(o) { super(o.tx * TILE, 0, (o.w || 10) * TILE, 9999); this.o = o; this.timer = 1.2; this.prompt = null; }
+  canInteract() { return false; }
+  near() { return false; }
+  update(dt, world) {
+    const p = world.player;
+    if (p.dead || world.game.mode !== 'play' || p.cx < this.x || p.cx > this.x + this.w) { this.timer = Math.max(this.timer, 0.8); return; }
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = (this.o.every || 2.6) * (0.8 + Math.random() * 0.4);
+    // mira um pouco à frente de quem corre, para não dar para ignorar parado nem correndo
+    const x = Math.max(this.x + 8, Math.min(this.x + this.w - 8, p.cx + p.vx * 0.45 + (Math.random() - 0.5) * 16));
+    bus.emit('debrisWarn', { x });
+    const top = world.camera.y - 12;
+    world.schedule(0.75, () => world.addProjectile(new Projectile({ x, y: top, w: 8, h: 14, vx: 0, vy: 240, gravity: 520, life: 2.2, team: 'enemy', kind: 'icicle', trail: false, reflectable: false,
+      hit: { source: null, team: 'enemy', power: this.o.power || 22, mult: 1, poise: 40, knock: [90, -80], status: { chill: 1 } } })));
   }
 }
 
