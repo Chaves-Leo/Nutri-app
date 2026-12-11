@@ -76,4 +76,27 @@ export const SHOPS = {
     recipes: ['r_drakmor_hammer', 'r_crystal_scepter', 'r_diamond_bow', 'r_diamond_fangs', 'r_frostiron', 'r_miner_helm',
       'r_rootcleaver', 'r_thornwood', 'r_exile_bow', 'r_wolfbite', 'r_barkhide', 'r_balm', 'r_flask'],
   },
+  mila: {
+    id: 'mila', name: 'Mila', title: 'Fornecedora da Fundição', kind: 'general', region: 'forge', buys: true,
+    greeting: 'Aqui embaixo tudo derrete, menos o preço.',
+    stock: [
+      { item: 'c_potion', price: 25 },
+      { item: 'c_big_potion', price: 60 },
+      { item: 'c_resin_balm', price: 12 },
+      { item: 'c_fire_flask', price: 34 },
+      { mat: 'wood', price: 8 },
+      { mat: 'iron', price: 18 },
+      { mat: 'diamond', price: 160 },
+      { mat: 'vibranium', price: 650, req: { flag: 'boss_vhorz' } },
+      { item: 'h_forge_mask', price: 380, req: { level: 12 } },
+      { item: 't_iron_ring', price: 85 },
+    ],
+  },
+  dorn: {
+    id: 'dorn', name: 'Dorn', title: 'Forjador do Abismo', kind: 'smith', region: 'forge', buys: false, forge: true, maxUpgrade: 5,
+    greeting: 'Vibranium não se martela. Se convence. Com fogo de Âmago e muita paciência.',
+    stock: [],
+    recipes: ['r_abyss_edge', 'r_infernal_staff', 'r_cinder_bow', 'r_ember_fangs', 'r_magma_plate', 'r_forge_mask',
+      'r_drakmor_hammer', 'r_crystal_scepter', 'r_diamond_bow', 'r_diamond_fangs', 'r_frostiron', 'r_balm', 'r_flask'],
+  },
 };

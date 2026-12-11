@@ -48,6 +48,13 @@ export function attachFx(game) {
     w.particles.spawn({ x: d.x, y: gy - 2, type: 'ring', size: 10, grow: -12, life: 0.6, color: '#ff4030', add: true });
     w.particles.burst(d.x, w.camera.y + 2, 4, { angle: Math.PI / 2, spread: 0.6, speed: 60, color: '#6a6458', life: 0.6, g: 300, size: 2 });
   });
+  // aviso de fogo vindo do chão (pilares, meteoros): brilho e anel no ponto, sem entulho caindo
+  on('fireWarn', (d, w) => {
+    const gy = d.y ?? (w.level.groundBelow(d.x, w.camera.y) ?? w.level.ph);
+    const n = d.wide ? 10 : 6;
+    for (let i = 0; i < n; i++) w.particles.spawn({ x: d.x + (i - (n - 1) / 2) * 3, y: gy - 1, vy: -14, life: d.life || 0.6, color: '#ffb040', size: 2, add: true });
+    w.particles.spawn({ x: d.x, y: gy - 2, type: 'ring', size: d.wide ? 16 : 10, grow: -12, life: d.life || 0.6, color: '#ff6a20', add: true });
+  });
   on('jump', (d, w) => { audio.play('jump'); w.particles.burst(d.x, d.y, d.air ? 6 : 4, { angle: d.air ? Math.PI / 2 : -Math.PI / 2, spread: 2.2, speed: 50, color: d.air ? '#c8d0ff' : '#8a8070', life: 0.3, size: 1 }); });
   on('land', (d, w) => { audio.play('land'); w.particles.burst(d.x, d.y, d.hard ? 10 : 4, { angle: -Math.PI / 2, spread: 2.8, speed: d.hard ? 90 : 50, color: '#8a8070', life: 0.3, g: 200, size: 1 }); if (d.hard) w.camera.shake(1); });
   on('dodge', (d, w) => { audio.play('dodge'); w.particles.burst(d.x, d.y, 6, { angle: d.dir > 0 ? Math.PI : 0, spread: 1, speed: 70, color: '#8a8070', life: 0.3, size: 1 }); });

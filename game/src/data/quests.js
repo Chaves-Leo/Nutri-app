@@ -137,4 +137,44 @@ export const QUESTS = {
     ],
     rewards: { xp: 240, gold: 180, mats: { diamond: 1 } },
   },
+  // ---------------- Região 4 ----------------
+  main_4: {
+    name: 'Cap. 4 — O Fogo Que Não Queima', main: true, region: 'forge', giver: 'ashka',
+    stages: [
+      { text: 'Fale com Ashka, a Mestra-Fundidora, na Plataforma da Fundição.', obj: { type: 'talk', npc: 'ashka' } },
+      { text: 'Atravesse a Fundição Velha e o Rio de Magma até o Coração da Forja.', obj: { type: 'flag', flag: 'reached_core' } },
+      { text: 'Derrote Vhorz, a Infernarca.', obj: { type: 'flag', flag: 'boss_vhorz' } },
+      { text: 'Leve o Fragmento de Âmago até Ashka, na Plataforma da Fundição.', obj: { type: 'talk', npc: 'ashka' } },
+    ],
+    rewards: { xp: 650, gold: 480, mats: { vibranium: 1 } },
+  },
+  side_slag: {
+    name: 'Cinzas do Turno', region: 'forge', giver: 'orla',
+    stages: [
+      { text: 'Derrote 8 servos de escória na Fundição Velha, nas Caldeiras ou no Rio de Magma.', obj: { type: 'kill', enemy: 'slag_thrall', qty: 8 } },
+      { text: 'Volte ao Alojamento dos Fundidores e fale com Orla.', obj: { type: 'talk', npc: 'orla' } },
+    ],
+    rewards: { xp: 300, gold: 180, items: [['t_slag_charm', 1], ['c_big_potion', 2]] },
+  },
+  side_coal: {
+    name: 'Pó de Diamante', region: 'forge', giver: 'dorn',
+    stages: [{ text: 'Entregue 3 Diamantes a Dorn, o forjador da Plataforma da Fundição.', obj: { type: 'deliver', mat: 'diamond', qty: 3, npc: 'dorn' } }],
+    rewards: { xp: 260, gold: 200, items: [['h_forge_mask', 1]] },
+  },
+  side_overseer: {
+    name: 'O Martelo Atrás da Parede', region: 'forge', giver: 'dorn', giverAfter: 'side_coal', giverLevel: 13,
+    stages: [
+      { text: 'Encontre Halvard, o Mestre-Fundidor, no fundo das Caldeiras Submersas (entrada no meio da Fundição Velha).', obj: { type: 'flag', flag: 'elite_forge_caldeiras_84' } },
+      { text: 'Conte a Dorn o que aconteceu com Halvard.', obj: { type: 'talk', npc: 'dorn' } },
+    ],
+    rewards: { xp: 480, gold: 300, items: [['t_overseer_seal', 1]], mats: { vibranium: 1 } },
+  },
+  side_ribbon: {
+    name: 'O Nome da Chave', region: 'forge', giver: 'imra',
+    stages: [
+      { text: 'Procure o que a menina deixou cair numa plataforma alta do Rio de Magma.', obj: { type: 'flag', flag: 'found_ribbon' } },
+      { text: 'Leve a fita a Imra, perto do trem na Plataforma da Fundição.', obj: { type: 'talk', npc: 'imra' } },
+    ],
+    rewards: { xp: 320, gold: 260, mats: { diamond: 1 } },
+  },
 };

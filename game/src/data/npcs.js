@@ -329,13 +329,13 @@ export const NPCS = {
             ['Brenna', 'O apito da caldeira mudou de tom. É o coração do Monte, não é?'],
             [P, 'Havia um cravo de ferro no peito dele. Alguém prendeu ali de propósito.'],
             ['Brenna', 'O Maquinista. Ele não rouba os corações: ele os amarra à Linha, como quem atrela um boi.'],
-            ['Brenna', 'Os trilhos para a Forja do Abismo passam por dentro da montanha, e a avalanche fechou tudo. Meus mineiros vão cavar, mas vai levar tempo.'],
-            ['Brenna', 'Até lá, a mina é sua. Coma no refeitório, afie a lâmina com o Korr. Você mereceu.'],
+            ['Brenna', 'Os trilhos para a Forja do Abismo passam por dentro da montanha. A avalanche tinha fechado tudo, mas com o Monte quieto meus mineiros abriram o túnel enquanto você descia.'],
+            ['Brenna', 'O trem desce até a Plataforma da Fundição. Procure Ashka, a Mestra-Fundidora. Se o Maquinista desceu para o fogo, ela sabe.'],
           ],
-          actions: [{ quest: 'talk', id: 'main_3' }],
+          actions: [{ quest: 'talk', id: 'main_3' }, { flag: 'tracks_forge' }],
         };
       }
-      return { lines: [['Brenna', 'Meus mineiros estão cavando o túnel da Forja. Pedra por pedra. Quando abrir, você vai ser o primeiro a saber.']] };
+      return { lines: [['Brenna', 'O túnel da Forja está aberto. Use a estação quando quiser descer. E leve casaco leve: lá embaixo o inverno não existe.']], actions: [{ open: 'travel' }] };
     },
   },
 
@@ -427,6 +427,131 @@ export const NPCS = {
       return { lines: [['Tess', 'Sempre tem ensopado. Sempre. É a única regra desta cozinha.']] };
     },
   },
+
+  // ---------------------------------------------------------------- Região 4: Plataforma da Fundição
+  ashka: {
+    name: 'Ashka', title: 'Mestra-Fundidora',
+    look: { skin: '#8a5a44', hair: '#e0dcd8', body: '#3a2a26', chest: '#7a3a1a', shoulder: '#6a5a58', arm: '#8a5a44', legs: '#2a2020', boots: '#141010', belt: '#c08a3a', cape: '#5a1a10', bulk: 1.2, weapon: 'club', wood: '#3a3a44' },
+    talk(q) {
+      const s = q.stage('main_4');
+      if (s === -1 || s === 0) {
+        return {
+          lines: [
+            ['Ashka', 'Um trem descendo pelo túnel novo. Brenna mandou recado: "vai chegar alguém teimoso". Você tem cara.'],
+            ['Ashka', 'Esta é a Forja do Abismo. Há trezentos anos os Juramentados trouxeram para cá os corações dos Altos e aprenderam a refiná-los. Toda caldeira da Linha começou aqui.'],
+            ['Ashka', 'Mas o Âmago da Forja nunca foi arrancado. Ele tem dona: Vhorz, a Infernarca. A última Alta que ainda dormia.'],
+            [P, 'E agora ela acordou.'],
+            ['Ashka', 'O Maquinista desceu com a menina e uma corrente de ferro negro. Desde então o rio sobe e os fornos acendem sozinhos. Meus fundidores viraram escória que anda.'],
+            ['Ashka', 'Atravesse a Fundição Velha e o Rio de Magma até o Coração da Forja. E escute: Vhorz não odeia você. Ela odeia correntes.'],
+          ],
+          actions: [{ quest: 'start', id: 'main_4' }, { quest: 'talk', id: 'main_4' }],
+        };
+      }
+      if (s === 1 || s === 2) return { lines: [['Ashka', 'Fundição Velha, Rio de Magma, Coração. As grelhas cospem fogo em ritmo: espere a fumaça e conte.'], ['Ashka', 'Dorn trabalha vibranium. Se achar um veio roxo nas Caldeiras ou numa ilha do rio, minere.']] };
+      if (s === 3) {
+        return {
+          lines: [
+            ['Ashka', 'O rio baixou. Os fornos apagaram sozinhos pela primeira vez em um mês.'],
+            [P, 'Ela não lutou com raiva no fim. Falou de uma menina chamada Lira.'],
+            ['Ashka', 'Lira... então esse é o nome da chave. O Maquinista não está roubando corações, Aren. Está ensinando uma criança a carregá-los.'],
+            ['Ashka', 'Depois da Forja, a Linha segue até Ilenmar, no Reino Partido. A ponte caiu na guerra antiga e ninguém a refez. Meus fundidores começam hoje.'],
+            ['Ashka', 'Até lá, a Fundição é sua. Dorn sabe o que fazer com vibranium. Eu sei o que fazer com uma dívida.'],
+          ],
+          actions: [{ quest: 'talk', id: 'main_4' }],
+        };
+      }
+      return { lines: [['Ashka', 'A ponte de Ilenmar está sendo forjada viga por viga. Quando ficar pronta, o trem leva você ao Reino Partido.']] };
+    },
+  },
+
+  dorn: {
+    name: 'Dorn', title: 'Forjador do Abismo',
+    look: { skin: '#6a4434', hair: '#2a1a14', beard: '#2a1a14', body: '#2a2224', chest: '#5a3a22', arm: '#6a4434', legs: '#2a2020', belt: '#3a2210', bulk: 1.45, weapon: 'club', wood: '#3a3a44' },
+    talk(q) {
+      const c = q.stage('side_coal'), o = q.stage('side_overseer');
+      if (c === -1) {
+        return {
+          lines: [['Dorn', 'Vibranium só aceita ser trabalhado com pó de diamante na têmpera. E meu estoque derreteu junto com a ala leste.'], ['Dorn', 'Traga 3 Diamantes e eu te faço uma máscara de fundidor. Ela aguenta olhar dentro da fornalha. E aguenta pancada. Enquanto isso, forja?']],
+          actions: [{ quest: 'start', id: 'side_coal' }, { open: 'forge', id: 'dorn' }],
+        };
+      }
+      if (c === 0) {
+        if (q.mat('diamond') >= 3) return { lines: [['Dorn', 'Três pedras limpas. Vou moer com cuidado. Tome a máscara.']], actions: [{ quest: 'deliver', id: 'side_coal' }, { open: 'forge', id: 'dorn' }] };
+        return { lines: [['Dorn', `Faltam ${3 - q.mat('diamond')} Diamante(s). A Fundição Velha tem veio, Mila vende, e o Halvard guardava alguns.`]], actions: [{ open: 'forge', id: 'dorn' }] };
+      }
+      if (o === -1 && q.level >= 13) {
+        return {
+          lines: [
+            ['Dorn', 'Halvard era o Mestre-Fundidor. Quando os fornos acenderam sozinhos, ele trancou a Caldeira 4 por dentro, com os aprendizes do lado de fora.'],
+            ['Dorn', 'Salvou os meninos. Ele mesmo não saiu. Ainda ouço o martelo dele, batendo do outro lado da parede.'],
+            ['Dorn', 'Entre pelas Caldeiras Submersas, no meio da Fundição Velha. Dê a ele o descanso que ele deu aos outros.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_overseer' }, { quest: 'talk', id: 'side_overseer' }, { open: 'forge', id: 'dorn' }],
+        };
+      }
+      if (o === 1) return { lines: [['Dorn', '...O martelo parou.'], ['Dorn', 'Este era o selo dele. E este vibranium estava na bigorna, guardado para a obra-prima que ele nunca fez. Faça a sua.']], actions: [{ quest: 'talk', id: 'side_overseer' }, { open: 'forge', id: 'dorn' }] };
+      return { lines: [['Dorn', 'Vibranium canta quando está pronto. Se cantar desafinado, volta para o fogo.']], actions: [{ open: 'forge', id: 'dorn' }] };
+    },
+  },
+
+  mila: {
+    name: 'Mila', title: 'Fornecedora',
+    look: { skin: '#d0a080', hair: '#2a1a14', head: 'cap', helm: '#5a3a22', body: '#5a3a2a', chest: '#a87a4a', arm: '#5a3a2a', legs: '#2a2220', belt: '#2a1a10', weapon: null },
+    talk() { return { lines: [['Mila', 'Poções, piche, diamante e, se um dia a Forja esfriar, vibranium. Tudo a preço de abismo.']], actions: [{ open: 'shop', id: 'mila' }] }; },
+  },
+
+  imra: {
+    name: 'Imra', title: 'Arquivista',
+    look: { skin: '#c8a088', hair: '#b8b0a8', head: 'hood', hood: '#3a2a22', body: '#4a3a2e', robe: '#3a2a22', arm: '#4a3a2e', legs: '#2a2220', belt: '#c08a3a', weapon: null },
+    talk(q) {
+      const s = q.stage('side_ribbon');
+      if (s === -1) {
+        return {
+          lines: [
+            ['Imra', 'Guardo os registros da Fundição há quarenta anos. Cada lâmina, cada nome, cada trem que passou.'],
+            ['Imra', 'Um mês atrás passou um que não está em registro nenhum. Um homem de casaco de maquinista e uma menina de cabelo cor de brasa.'],
+            ['Imra', 'Ela deixou cair alguma coisa no Rio de Magma, numa plataforma alta, e chorou. Ele não deixou que ela voltasse.'],
+            ['Imra', 'Se encontrar, traga para mim. Gosto de saber o nome das coisas.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_ribbon' }],
+        };
+      }
+      if (s === 0) return { lines: [['Imra', 'A plataforma mais alta do Rio de Magma, na terceira ilha. Cuidado com as fagulhas: elas mergulham em quem está no ar.']] };
+      if (s === 1) {
+        return {
+          lines: [
+            ['Imra', 'Uma fita. Bordada com um "L".'],
+            ['Imra', 'Aqui, no livro de passageiros de trinta anos atrás: "Varek, engenheiro da Linha. Acompanhado da filha, Lira, oito anos."'],
+            [P, 'Trinta anos atrás? A menina que todos descrevem tem uns oito anos. Hoje.'],
+            ['Imra', 'Então ou o registro mente, ou ela não envelhece. Eu parei de apostar contra os registros. Fique com o ouro, e com este diamante.'],
+          ],
+          actions: [{ quest: 'talk', id: 'side_ribbon' }],
+        };
+      }
+      return { lines: [['Imra', 'Lira. Escrevi o nome dela no registro de hoje. Agora ela existe duas vezes.']] };
+    },
+  },
+
+  orla: {
+    name: 'Orla', title: 'Fundidora de Turno',
+    look: { skin: '#b07a5a', hair: '#8a2a12', body: '#4a3a32', chest: '#7a5a3a', arm: '#b07a5a', legs: '#2a2220', belt: '#3a2210', bulk: 1.1, weapon: null },
+    talk(q) {
+      const s = q.stage('side_slag');
+      if (s === -1) {
+        return {
+          lines: [
+            ['Orla', 'Cuidado onde pisa, tem gente dormindo. Bom... tinha.'],
+            ['Orla', 'Os servos de escória lá fora eram fundidores do meu turno. O fogo entrou neles e não saiu mais.'],
+            ['Orla', 'Derrube oito. Vou fundir as cinzas num amuleto, para que alguma coisa deles continue protegendo alguém.'],
+          ],
+          actions: [{ quest: 'start', id: 'side_slag' }],
+        };
+      }
+      if (s === 0) return { lines: [['Orla', `Faltam ${Math.max(0, 8 - q.progress('side_slag'))}. Eles golpeiam duas vezes e queimam: depois do segundo golpe, é a sua vez.`]] };
+      if (s === 1) return { lines: [['Orla', 'Oito. Obrigada.'], ['Orla', 'Aqui está o amuleto. Ele espanta o calor... ou eu gosto de pensar que sim. E duas poções, que lá embaixo ninguém vende fiado.']], actions: [{ quest: 'talk', id: 'side_slag' }] };
+      return { lines: [['Orla', 'Durma um pouco antes de descer de novo. O rio não vai fugir.']] };
+    },
+  },
 };
 
 // Diálogos de cena (chefes, eventos)
@@ -465,6 +590,19 @@ export const SCENES = {
     [P, 'O Maquinista. Para onde ele foi?'],
     ['Torrak', 'Para baixo. Para o fogo. A menina segurava o meu coração com as mãos nuas... e não se queimou.'],
   ],
+  vhorz_intro: [
+    ['Vhorz', 'Outro carcereiro. Vocês sempre chegam com correntes nas mãos e juramentos na boca.'],
+    ['Vhorz', 'O homem de ferro me prendeu ao trilho dele. A menina chorou enquanto ele apertava o elo.'],
+    ['Vhorz', 'Eu era fogo antes de vocês saberem acender uma vela. Venha, juramentado. Queime.'],
+  ],
+  vhorz_phase2: [['Vhorz', 'A CORRENTE ESTÁ DERRETENDO... E EU TAMBÉM!']],
+  vhorz_death: [
+    ['Vhorz', 'O elo... partiu. Que silêncio estranho.'],
+    [P, 'A menina. Quem é ela?'],
+    ['Vhorz', 'Lira. Ela me segurou com as mãos nuas e me pediu desculpas. Nenhum de vocês jamais pediu.'],
+    ['Vhorz', 'Ele a leva para Ilenmar, onde a primeira tentativa falhou. Vá... antes que ele tente de novo.'],
+  ],
+  ribbon_found: [[P, 'Uma fita de cabelo cor de brasa, presa num prego da plataforma. Bordada com um "L". Imra vai querer ver isto.']],
   journal_found: [[P, 'Um diário de couro, duro de gelo. Na capa: "Obras da Linha — T. e V." Teodor vai querer ver isto.']],
   scout_map_found: [[P, 'Um mapa de couro preso entre as raízes. Trilhas até as montanhas. Dag vai querer ver isto.']],
   train_locked: [['Odo', 'Sem o Âmago a caldeira não acende. Primeiro o Farol, Aren.']],

@@ -130,6 +130,47 @@ try {
   await g(() => window.__game.game.talkToNpc('brenna')); await sleep(150); await advance();
   check('Cap. 3 concluído com Brenna', await g(() => window.__game.game.profile.quests.main_3?.done));
 
+  // Região 4: túnel aberto por Brenna, trem até a Forja, perigos de fogo e o chefe Vhorz
+  await sleep(600);
+  check('Estação da Forja liberada', await g(() => !!window.__game.game.profile.stations.forge));
+  await g(() => { const G = window.__game.game; G.ui.closeAll(); G.mode = 'play'; G.travelByTrain('forge'); }); await sleep(1500);
+  s = await st(); check('Trem leva à Plataforma da Fundição', s.area === 'forge_gate', s.area);
+  await g(() => window.__game.game.talkToNpc('ashka')); await sleep(150); await advance();
+  check('Cap. 4 começa com Ashka', await g(() => window.__game.game.profile.quests.main_4?.stage === 1));
+  for (const [a, sp] of [['forge_fundicao', 'west'], ['forge_caldeiras', 'entry'], ['forge_rio', 'west'], ['forge_alojamento', 'entry']]) {
+    await g(([a, sp]) => window.__game.game.travelTo(a, sp, 0), [a, sp]); await sleep(1300);
+    s = await st(); check(`Área ${a} carrega`, s.area === a && s.mode !== 'title', s.mode);
+  }
+  // grelha de fogo: parado em cima dela, o jogador é atingido e começa a queimar dentro de um ciclo
+  await g(() => window.__game.game.travelTo('forge_fundicao', 'west', 0)); await sleep(1300);
+  const vent = await g(async () => {
+    const G = window.__game.game, W = G.world;
+    W.entities = W.entities.filter((e) => e.isBoss);
+    const v = W.interactables.find((i) => i.constructor.name === 'FlameVent' || i.period);
+    W.placePlayer(v.o.tx, 13, 1); G.player.invuln = 0;
+    const hp0 = G.player.hp;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 3600) { await new Promise((r) => setTimeout(r, 100)); if (G.player.hp < hp0) break; }
+    return [hp0, G.player.hp, !!G.player.status.burn];
+  });
+  check('Grelha de fogo atinge e queima quem fica em cima', vent[1] < vent[0] && vent[2], JSON.stringify(vent));
+  await g(() => { const G = window.__game.game; G.player.hp = G.player.maxHp; for (const k in G.player.status) delete G.player.status[k]; });
+  await g(() => window.__game.game.travelTo('forge_caldeiras', 'entry', 0)); await sleep(1300);
+  check('Veio de vibranium e Halvard (elite) nas Caldeiras', await g(() => { const W = window.__game.game.world; return W.nodes.some((n) => n.mat === 'vibranium') && W.entities.some((e) => e.key === 'elite_forge_caldeiras_84'); }));
+  await g(() => window.__game.game.setFlag('reached_core'));
+  await g(() => window.__game.game.travelTo('forge_coracao', 'entry', 1)); await sleep(1300);
+  await g(() => window.__game.game.world.placePlayer(15, 13, 1)); await sleep(400); await advance(); await sleep(300);
+  check('Vhorz desperta ao entrar na arena', await g(() => !!window.__game.game.world.boss?.active));
+  const vib0 = await g(() => window.__game.game.profile.materials.vibranium || 0);
+  await g(() => { const G = window.__game.game; const B = G.world.boss; B.hp = 1; B.invuln = 0; B.receive({ source: G.player, team: 'player', power: 999, mult: 1, dir: 1, kind: 'melee' }, G.world); });
+  await sleep(3300);
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('Enter'); await sleep(200); await advance(); }
+  const vz = await g(() => { const p = window.__game.game.profile; return [p.flags.boss_vhorz, p.quests.main_4?.stage, p.items.some((i) => i.id === 'k_amago_forge'), p.materials.vibranium]; });
+  check('Vhorz derrotada entrega o Âmago da Forja e 2 vibranium', vz[0] && vz[1] === 3 && vz[2] && vz[3] >= vib0 + 2, JSON.stringify(vz));
+  await g(() => { const G = window.__game.game; G.ui.closeAll(); G.mode = 'play'; G.travelTo('forge_gate', 'start', 0); }); await sleep(1400);
+  await g(() => window.__game.game.talkToNpc('ashka')); await sleep(150); await advance();
+  check('Cap. 4 concluído com Ashka', await g(() => window.__game.game.profile.quests.main_4?.done));
+
   // Save e "Continuar"
   await page.reload(); await sleep(700);
   await page.keyboard.press('Enter'); await sleep(1400);

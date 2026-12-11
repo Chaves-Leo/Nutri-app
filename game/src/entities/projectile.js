@@ -10,6 +10,7 @@ const COLORS = {
   arrow: ['#d8c090', '#ffffff'], arrowBig: ['#ffe0a0', '#ffffff'], arrowRain: ['#d8c090', '#ffffff'], knife: ['#c8d0e0', '#ffffff'],
   harpoon: ['#8a8a80', '#d0d0c0'], hook: ['#5a6064', '#9aa0a4'], shockwave: ['#9ad8d0', '#e0fff8'], fire: ['#ff8a2a', '#ffe070'],
   spit: ['#8aff60', '#e0ffd0'], thorn: ['#6a8a3a', '#d8e8a0'], spore: ['#b8e060', '#f0ffc0'], root: ['#5a3a20', '#8a6a3a'], lightning: ['#d0a0ff', '#ffffff'], debris: ['#4a5054', '#7a8084'], icicle: ['#9ad8f0', '#f0fcff'], boulder: ['#5a5e66', '#8a909a'], shard: ['#7a8088', '#c8e8ff'],
+  fireball: ['#ff6a1a', '#ffe080'], cinder: ['#c03a08', '#ffb040'], flamepillar: ['#ff7a2a', '#ffe080'], flame: ['#ff6a1a', '#ffd060'], meteor: ['#e04a10', '#ffe080'],
 };
 
 export class Projectile extends Entity {
@@ -77,7 +78,7 @@ export class Projectile extends Entity {
   expire(world, impact) {
     if (this.remove) return;
     this.remove = true;
-    if (this.explode) world.explode(this.cx, this.cy, this.explode, this.team, this.hitTpl, this.kind === 'fire' ? 'fire' : 'arcane');
+    if (this.explode) world.explode(this.cx, this.cy, this.explode, this.team, this.hitTpl, this.kind === 'fire' || this.kind === 'fireball' || this.kind === 'meteor' ? 'fire' : 'arcane');
     if (impact) bus.emit('projEnd', { kind: this.kind, x: this.cx, y: this.cy });
   }
 
@@ -140,6 +141,43 @@ export class Projectile extends Entity {
         break;
       }
       case 'shard': px(ctx, x - 2, y - 2, 4, 4, c0); px(ctx, x - 1, y - 2, 2, 1, c1); break;
+      case 'fireball': {
+        const r = 4 + (Math.sin(time * 30 + this.x) > 0 ? 1 : 0);
+        disc(ctx, x - Math.round(dx * 3), y - Math.round(dy * 3), r - 1, '#a02a06');
+        disc(ctx, x, y, r, c0); disc(ctx, x + Math.round(dx), y + Math.round(dy), r - 2, c1);
+        break;
+      }
+      case 'cinder': {
+        disc(ctx, x, y, 5, '#3a1a12'); disc(ctx, x - 1, y - 1, 4, '#5a2a1a');
+        px(ctx, x - 2, y - 1, 2, 2, c1); px(ctx, x + 1, y + 1, 2, 1, c0); px(ctx, x, y - 3, 1, 1, '#ffe080');
+        break;
+      }
+      case 'meteor': {
+        const r = Math.round(this.w / 2);
+        for (let k = 1; k <= 4; k++) disc(ctx, x - Math.round(dx * k * 4), y - Math.round(dy * k * 4), Math.max(1, r - k), k % 2 ? '#e04a10' : '#ff9a30');
+        disc(ctx, x, y, r, '#4a1a0e'); disc(ctx, x - 1, y - 1, r - 2, c0); disc(ctx, x - 2, y - 2, Math.max(1, r - 5), c1);
+        break;
+      }
+      case 'flamepillar': {
+        // coluna de fogo que brota do chão (cresce rápido e some no fim)
+        const grow = Math.min(1, this.age / 0.1) * Math.min(1, this.life / 0.15);
+        const H = Math.round(this.h * grow), bx = Math.round(this.x - cx), by = Math.round(this.y + this.h - cy);
+        for (let j = 0; j < H; j++) {
+          const half = Math.max(2, Math.round((this.w / 2) * (1 - j / Math.max(1, H) * 0.6)));
+          const wob = Math.round(Math.sin(time * 28 + j * 0.45) * 1.5);
+          px(ctx, bx + this.w / 2 - half + wob, by - j, half * 2, 1, j < H * 0.3 ? '#ffe080' : j < H * 0.7 ? '#ffa030' : '#e04a10');
+        }
+        break;
+      }
+      case 'flame': {
+        // chamas rasteiras que ficam queimando no chão
+        const bx = Math.round(this.x - cx), by = Math.round(this.y + this.h - cy), fade = Math.min(1, this.life / 0.4);
+        for (let k = 0; k < this.w; k += 3) {
+          const hh = Math.round((4 + Math.abs(Math.sin(time * 9 + k * 1.3 + this.x)) * (this.h - 4)) * fade);
+          px(ctx, bx + k, by - hh, 3, hh, k % 2 ? '#ff7a2a' : '#e04a10'); px(ctx, bx + k + 1, by - Math.round(hh * 0.5), 1, Math.round(hh * 0.5), '#ffd060');
+        }
+        break;
+      }
       case 'rootspike': {
         // raiz pontiaguda que brota do chão (cresce rápido e recolhe no fim)
         const grow = Math.min(1, this.age / 0.12) * Math.min(1, this.life / 0.15);

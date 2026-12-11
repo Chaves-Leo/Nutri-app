@@ -1,6 +1,6 @@
 // Mundo de uma área carregada: entidades, projéteis, áreas de dano, interativos, câmera, luz e clima.
 // Expõe a API que as entidades usam (targetsFor, addProjectile, explode, schedule, ...).
-import { AREAS, getLevel } from './areas/index.js';
+import { AREAS, getLevel, eliteKey } from './areas/index.js';
 import { REGIONS } from '../data/regions.js';
 import { Camera } from './camera.js';
 import { Particles } from '../gfx/particles.js';
@@ -13,13 +13,17 @@ import { Boss } from '../entities/boss.js';
 import { Grael } from '../entities/bosses/grael.js';
 import { Sythra } from '../entities/bosses/sythra.js';
 import { Torrak } from '../entities/bosses/torrak.js';
+import { Vhorz } from '../entities/bosses/vhorz.js';
 import { HitArea } from '../entities/projectile.js';
-import { NPC, Door, Lantern, Chest, ResourceNode, Sign, Station, KeyItem, Trigger, Pickup, Icefall } from '../entities/interactables.js';
+import { NPC, Door, Lantern, Chest, ResourceNode, Sign, Station, KeyItem, Trigger, Pickup, Icefall, FlameVent } from '../entities/interactables.js';
 import { bus } from '../core/events.js';
 import { overlap, randInt } from '../core/math.js';
 import { TILE, VIEW_W, VIEW_H, ACTIVE_RANGE } from '../config.js';
 
-export const BOSSES = { grael: Grael, sythra: Sythra, torrak: Torrak };
+const NO_LIGHT = new Set(['arrow', 'arrowRain', 'knife', 'debris', 'harpoon', 'thorn', 'rootspike', 'boulder', 'shard']);
+const FIRE_KINDS = new Set(['fire', 'fireball', 'cinder', 'flamepillar', 'flame', 'meteor', 'firewhip']);
+const NODE_MATS = { T: 'wood', I: 'iron', D: 'diamond', V: 'vibranium' };
+export const BOSSES = { grael: Grael, sythra: Sythra, torrak: Torrak, vhorz: Vhorz };
 
 const bakeCache = new Map();
 function baked(areaId, level, theme, area) {
@@ -59,9 +63,10 @@ export class World {
     this.nearInteract = null;
     this.transitioning = false;
     this.ambient = this.area.cave ? 'rgba(3,5,9,0.80)' : this.theme.ambient;
-    this.rain = []; this.spores = []; this.snow = [];
+    this.rain = []; this.spores = []; this.snow = []; this.embers = [];
     if (this.theme.weather === 'spores' && !this.area.indoor) for (let i = 0; i < (this.area.cave ? 14 : 34); i++) this.spores.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 6 + Math.random() * 10, ph: Math.random() * 6, big: Math.random() < 0.25 });
     if (this.theme.weather === 'snow' && !this.area.cave && !this.area.indoor) for (let i = 0; i < 60; i++) this.snow.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 14 + Math.random() * 26, ph: Math.random() * 6, big: Math.random() < 0.3 });
+    if (this.theme.weather === 'embers' && !this.area.indoor) for (let i = 0; i < (this.area.cave ? 20 : 44); i++) this.embers.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 10 + Math.random() * 26, ph: Math.random() * 6, big: Math.random() < 0.2 });
     if (this.theme.weather === 'rain' && !this.area.cave && !this.area.indoor) for (let i = 0; i < 70; i++) this.rain.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 280 + Math.random() * 160 });
     this.populate();
   }
@@ -73,13 +78,13 @@ export class World {
       const enemyId = a.legend?.[m.ch];
       if (enemyId) {
         if (a.safe) continue;
-        const key = m.ch === 'M' ? `elite_${a.id}_${m.tx}` : null;
+        const key = eliteKey(a.id, m, enemyId);
         if (key && p.flags[key]) continue;
         this.entities.push(new Enemy(enemyId, m.tx, m.ty, { key }));
         continue;
       }
       if (m.ch === 'C') this.interactables.push(new Lantern(m.tx, m.ty, a.id));
-      else if (m.ch === 'T' || m.ch === 'I' || m.ch === 'D') { const n = new ResourceNode(m.ch === 'T' ? 'wood' : m.ch === 'D' ? 'diamond' : 'iron', m.tx, m.ty, a.id); this.nodes.push(n); this.interactables.push(n); }
+      else if (NODE_MATS[m.ch]) { const n = new ResourceNode(NODE_MATS[m.ch], m.tx, m.ty, a.id); this.nodes.push(n); this.interactables.push(n); }
       else if (m.ch === 'H') this.interactables.push(new Chest(m.tx, m.ty, a.id, a.chests?.[`${m.tx},${m.ty}`]));
     }
     for (const o of a.objects || []) {
@@ -91,6 +96,8 @@ export class World {
         case 'keyitem': if (!p.flags[o.flag]) this.interactables.push(new KeyItem(o)); break;
         case 'trigger': if (!p.flags[o.flag]) this.interactables.push(new Trigger(o)); break;
         case 'icefall': this.interactables.push(new Icefall(o)); break;
+        case 'cinderfall': this.interactables.push(new Icefall({ ...o, fire: true })); break;
+        case 'flamevent': this.interactables.push(new FlameVent(o, lvl)); break;
         case 'boss': {
           if (p.flags['boss_' + o.id]) break;
           const B = BOSSES[o.id];
@@ -119,7 +126,7 @@ export class World {
     for (const m of this.level.markers) {
       const enemyId = a.legend?.[m.ch];
       if (!enemyId) continue;
-      const key = m.ch === 'M' ? `elite_${a.id}_${m.tx}` : null;
+      const key = eliteKey(a.id, m, enemyId);
       if (key && p.flags[key]) continue;
       this.entities.push(new Enemy(enemyId, m.tx, m.ty, { key }));
     }
@@ -186,7 +193,7 @@ export class World {
     this.depleted.add(node.key);
     node.hits = 3;
     if (node.once) this.game.setFlag('ore_' + node.key);
-    const qty = node.mat === 'wood' ? randInt(2, 3) : node.mat === 'diamond' ? 1 : randInt(1, 2);
+    const qty = node.mat === 'wood' ? randInt(2, 3) : node.mat === 'diamond' || node.mat === 'vibranium' ? 1 : randInt(1, 2);
     for (let i = 0; i < qty; i++) this.pickups.push(new Pickup('mat', 1, node.cx, node.y + 6, node.mat));
     bus.emit('harvest', { mat: node.mat, x: node.cx, y: node.cy });
   }
@@ -290,6 +297,11 @@ export class World {
       if (f.y > VIEW_H + 2) { f.y = -3; f.x = Math.random() * (VIEW_W + 40); }
       if (f.x < -4) f.x += VIEW_W + 8;
     }
+    for (const e of this.embers) {
+      e.y -= e.s * dt; e.ph += dt * 3; e.x += Math.sin(e.ph * 0.7) * 14 * dt + 6 * dt;
+      if (e.y < -4) { e.y = VIEW_H + 4; e.x = Math.random() * VIEW_W; }
+      if (e.x > VIEW_W + 4) e.x = -4;
+    }
     for (const sp of this.spores) {
       sp.y -= sp.s * dt; sp.ph += dt; sp.x += Math.sin(sp.ph * 0.9) * 8 * dt + 3 * dt;
       if (sp.y < -4) { sp.y = VIEW_H + 4; sp.x = Math.random() * VIEW_W; }
@@ -322,7 +334,7 @@ export class World {
     if (this.lighting.enabled) {
       const lights = [...this.decor.lights];
       for (const i of this.interactables) if (i.light) lights.push(i.light);
-      for (const p of this.projectiles) if (p.kind !== 'arrow' && p.kind !== 'arrowRain' && p.kind !== 'knife' && p.kind !== 'debris' && p.kind !== 'harpoon' && p.kind !== 'thorn' && p.kind !== 'rootspike' && p.kind !== 'boulder' && p.kind !== 'shard') lights.push({ x: p.cx, y: p.cy, r: 34, color: p.kind === 'fire' ? '#ff8a30' : p.kind === 'ice' || p.kind === 'icicle' ? '#7ad8ff' : p.kind === 'spore' ? '#a8ff60' : '#b070ff', intensity: 0.4 });
+      for (const p of this.projectiles) if (!NO_LIGHT.has(p.kind)) lights.push({ x: p.cx, y: p.cy, r: p.kind === 'flamepillar' || p.kind === 'meteor' ? 60 : 34, color: FIRE_KINDS.has(p.kind) ? '#ff8a30' : p.kind === 'ice' || p.kind === 'icicle' ? '#7ad8ff' : p.kind === 'spore' ? '#a8ff60' : '#b070ff', intensity: 0.4 });
       if (this.tempLights) for (const l of this.tempLights) lights.push(l);
       lights.push({ x: this.player.cx, y: this.player.cy - 4, r: this.area.cave ? 90 : 60, color: '#ffd0a0', intensity: 0.12 });
       this.lighting.render(ctx, this.ambient, lights, cx, cy, t, !lite);
@@ -345,6 +357,13 @@ export class World {
     if (this.snow.length) {
       ctx.fillStyle = 'rgba(235,242,255,0.75)';
       for (const f of this.snow) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.big ? 2 : 1, f.big ? 2 : 1);
+    }
+    if (this.embers.length) {
+      for (const e of this.embers) {
+        const a = 0.45 + Math.sin(e.ph * 2) * 0.35;
+        ctx.fillStyle = e.big ? `rgba(255,200,90,${a})` : `rgba(255,120,40,${a})`;
+        ctx.fillRect(Math.round(e.x), Math.round(e.y), e.big ? 2 : 1, e.big ? 2 : 1);
+      }
     }
     if (this.spores.length) {
       for (const sp of this.spores) {

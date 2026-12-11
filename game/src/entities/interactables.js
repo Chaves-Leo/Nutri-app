@@ -10,6 +10,7 @@ import { TILE } from '../config.js';
 import { overlap } from '../core/math.js';
 import { Projectile } from './projectile.js';
 import { bus } from '../core/events.js';
+import { audio } from '../core/audio.js';
 
 const feet = (ty) => (ty + 1) * TILE;
 
@@ -158,8 +159,8 @@ export class ResourceNode extends Interactable {
     super(tx * TILE + (tree ? 0 : 1), feet(ty) - (tree ? 40 : 14), tree ? 16 : 14, tree ? 40 : 14);
     this.mat = kind; this.key = `${areaId}_${tx}_${ty}`;
     this.color = MATERIALS[kind].color;
-    this.prompt = tree ? 'Cortar lenha' : kind === 'diamond' ? 'Minerar diamante' : 'Minerar ferro'; this.upInteract = false;
-    this.once = kind === 'diamond'; // veios de diamante não voltam ao descansar
+    this.prompt = tree ? 'Cortar lenha' : kind === 'diamond' ? 'Minerar diamante' : kind === 'vibranium' ? 'Minerar vibranium' : 'Minerar ferro'; this.upInteract = false;
+    this.once = kind === 'diamond' || kind === 'vibranium'; // veios raros não voltam ao descansar
     this.hits = 3; this.lastAttack = -1; this.shakeT = 0;
   }
   isDepleted(world) { return world.depleted.has(this.key) || (this.once && !!world.game.profile.flags['ore_' + this.key]); }
@@ -181,6 +182,13 @@ export class ResourceNode extends Interactable {
       if (!dep) {
         for (const [dx, dy, hh] of [[2, -9, 6], [6, -14, 9], [10, -8, 5]]) { px(ctx, x + dx, b + dy, 3, hh, '#4ac8d8'); px(ctx, x + dx, b + dy, 1, hh, '#c8faff'); px(ctx, x + dx + 1, b + dy - 1, 1, 1, '#ffffff'); }
         if (Math.sin(time * 3 + this.x) > 0.8) px(ctx, x + 7, b - 16, 1, 1, '#ffffff');
+      }
+    } else if (this.mat === 'vibranium') {
+      px(ctx, x, b - 10, 14, 10, '#1e1a26'); px(ctx, x + 2, b - 14, 9, 5, '#2a2434'); px(ctx, x + 1, b - 10, 12, 1, '#3a3248');
+      if (!dep) {
+        const pulse = 0.5 + Math.sin(time * 4 + this.x) * 0.5;
+        for (const [dx, dy, hh] of [[1, -10, 7], [5, -16, 11], [10, -11, 7]]) { px(ctx, x + dx, b + dy, 3, hh, '#7a3ad0'); px(ctx, x + dx + 1, b + dy, 1, hh, pulse > 0.5 ? '#e0b0ff' : '#b070ff'); }
+        if (pulse > 0.9) px(ctx, x + 6, b - 18, 1, 1, '#ffffff');
       }
     } else {
       px(ctx, x, b - 10, 14, 10, '#3a3e44'); px(ctx, x + 2, b - 14, 9, 5, '#4a4e54'); px(ctx, x + 1, b - 10, 12, 1, '#5a5e64');
@@ -245,7 +253,7 @@ export class Trigger extends Interactable {
   }
 }
 
-// Gelo instável: enquanto o jogador atravessa a faixa, estalactites caem perto dele (com aviso no chão).
+// Gelo instável (ou escória em brasa, com o.fire): enquanto o jogador atravessa a faixa, pedaços caem perto dele (com aviso no chão).
 export class Icefall extends Interactable {
   constructor(o) { super(o.tx * TILE, 0, (o.w || 10) * TILE, 9999); this.o = o; this.timer = 1.2; this.prompt = null; }
   canInteract() { return false; }
@@ -260,8 +268,67 @@ export class Icefall extends Interactable {
     const x = Math.max(this.x + 8, Math.min(this.x + this.w - 8, p.cx + p.vx * 0.45 + (Math.random() - 0.5) * 16));
     bus.emit('debrisWarn', { x });
     const top = world.camera.y - 12;
-    world.schedule(0.75, () => world.addProjectile(new Projectile({ x, y: top, w: 8, h: 14, vx: 0, vy: 240, gravity: 520, life: 2.2, team: 'enemy', kind: 'icicle', trail: false, reflectable: false,
-      hit: { source: null, team: 'enemy', power: this.o.power || 22, mult: 1, poise: 40, knock: [90, -80], status: { chill: 1 } } })));
+    const fire = !!this.o.fire;
+    world.schedule(0.75, () => world.addProjectile(new Projectile({ x, y: top, w: fire ? 10 : 8, h: fire ? 10 : 14, vx: 0, vy: 240, gravity: 520, life: 2.2, team: 'enemy', kind: fire ? 'cinder' : 'icicle', trail: fire, reflectable: false,
+      hit: { source: null, team: 'enemy', power: this.o.power || 22, mult: 1, poise: 40, knock: [90, -80], status: fire ? { burn: 3 } : { chill: 1 } } })));
+  }
+}
+
+// Grelha de fogo: ciclo fixo (fumaça → aviso aceso → coluna de fogo). Ritmo previsível de propósito:
+// o jogador aprende a contar. o.period (s), o.offset (s) e o.power (dano base).
+export class FlameVent extends Interactable {
+  static WARN = 0.75;
+  static BURST = 0.85;
+  constructor(o, level) {
+    const gy = level.groundBelow(o.tx * TILE + 8, (o.ty ?? 2) * TILE) ?? level.ph; // linha 2: pula o teto das cavernas
+    super(o.tx * TILE + 1, gy - 60, 14, 60);
+    this.o = o; this.gy = gy; this.prompt = null; this.period = o.period || 3; this.offset = o.offset || 0;
+    this.burstId = -1; this.light = null;
+  }
+  canInteract() { return false; }
+  near() { return false; }
+  phase(time) { return ((time + this.offset) % this.period + this.period) % this.period; }
+  // 'idle' | 'warn' | 'burst'
+  stateAt(time) {
+    const t = this.phase(time), b = this.period - FlameVent.BURST, w = b - FlameVent.WARN;
+    return t >= b ? 'burst' : t >= w ? 'warn' : 'idle';
+  }
+  update(dt, world) {
+    const st = this.stateAt(world.time), p = world.player;
+    const vis = Math.abs(this.cx - world.camera.x - 240) < 320;
+    this.light = st === 'idle' ? null : { x: this.cx, y: this.gy - (st === 'burst' ? 26 : 4), r: st === 'burst' ? 70 : 30, color: '#ff7a20', flicker: 0.3, intensity: st === 'burst' ? 0.7 : 0.35 };
+    if (st === 'warn' && vis && Math.random() < 14 * dt) world.particles.spawn({ x: this.cx + (Math.random() - 0.5) * 10, y: this.gy - 2, vx: (Math.random() - 0.5) * 8, vy: -30 - Math.random() * 20, life: 0.7, color: 'rgba(90,80,80,0.5)', size: 2, grow: 2 });
+    if (st !== 'burst') return;
+    const id = Math.floor((world.time + this.offset) / this.period);
+    if (id !== this.burstId) { this.burstId = id; this.hitDone = false; if (vis) { audio.play('fire', { vol: 0.5 }); } }
+    if (vis && Math.random() < 30 * dt) world.particles.spawn({ x: this.cx + (Math.random() - 0.5) * 10, y: this.gy - Math.random() * 50, vx: (Math.random() - 0.5) * 20, vy: -60 - Math.random() * 60, life: 0.4, color: Math.random() < 0.5 ? '#ff8a2a' : '#ffd060', size: 2, add: true });
+    if (this.hitDone || p.dead) return;
+    const box = { x: this.x - 1, y: this.gy - 56, w: this.w + 2, h: 56 };
+    if (overlap(box, p)) {
+      this.hitDone = true;
+      p.receive({ source: null, team: 'enemy', power: this.o.power || 30, mult: 1, poise: 40, knock: [140, -220], dir: Math.sign(p.cx - this.cx) || 1, kind: 'aoe', status: { burn: 3 } }, world);
+    }
+  }
+  draw(ctx, cx, cy, time, world) {
+    const x = Math.round(this.x - cx), b = Math.round(this.gy - cy);
+    const st = world ? this.stateAt(world.time) : 'idle';
+    // grelha
+    px(ctx, x - 1, b - 3, 16, 3, '#2a2224'); px(ctx, x - 1, b - 3, 16, 1, '#5a4a48');
+    for (let k = 1; k < 14; k += 3) px(ctx, x + k, b - 2, 1, 2, st === 'idle' ? '#3a1408' : '#ff6a1a');
+    if (st === 'warn') {
+      const a = this.phase(world.time) - (this.period - FlameVent.BURST - FlameVent.WARN);
+      const hh = Math.round(4 + a * 10);
+      px(ctx, x + 3, b - 3 - hh, 8, hh, 'rgba(255,90,30,0.35)');
+    } else if (st === 'burst') {
+      const a = this.phase(world.time) - (this.period - FlameVent.BURST);
+      const grow = Math.min(1, a / 0.1) * Math.min(1, (FlameVent.BURST - a) / 0.15);
+      const H = Math.round(56 * grow);
+      for (let j = 0; j < H; j++) {
+        const wob = Math.round(Math.sin(time * 30 + j * 0.5) * 1.5), half = Math.max(2, Math.round(7 - j / H * 4));
+        const c = j < H * 0.3 ? '#ffe080' : j < H * 0.65 ? '#ffa030' : '#e04a10';
+        px(ctx, x + 7 - half + wob, b - 3 - j, half * 2, 1, c);
+      }
+    }
   }
 }
 

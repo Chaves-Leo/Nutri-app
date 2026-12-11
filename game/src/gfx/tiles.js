@@ -644,5 +644,72 @@ const DECOR = {
     ellipse(ctx, x + 30, base - 2, 40, 4, '#c8d4e2');
   },
 
+  // ---------------- Forja do Abismo ----------------
+  chimney(ctx, x, base, th, o, r, lights, em) {
+    // chaminé de tijolo escuro com boca acesa
+    const h = (o.h || 9) * TILE, w = 14, brick = ['#1a0e0c', '#2a1612', '#3a201a', '#4a2a20'];
+    texRect(ctx, x + 1, base - h, w, h, brick, x + 7, { scale: 3, bias: 0.5 });
+    for (let j = 0; j < h; j += 5) { px(ctx, x + 1, base - h + j, w, 1, brick[0]); for (let k = (j / 5) % 2 * 3; k < w; k += 7) px(ctx, x + 1 + k, base - h + j, 1, 5, brick[0]); }
+    px(ctx, x - 1, base - h - 3, w + 4, 4, '#2a1a16'); px(ctx, x - 1, base - h - 3, w + 4, 1, '#5a3a2e');
+    px(ctx, x + 3, base - h - 1, w - 4, 1, '#ff7a2a');
+    em.push({ kind: 'smoke', x: x + 8, y: base - h - 4, rate: 2.5 });
+    em.push({ kind: 'embers', x: x + 8, y: base - h - 2, rate: 3 });
+    lights.push({ x: x + 8, y: base - h, r: 40, color: '#ff7a30', flicker: 0.2, intensity: 0.4 });
+  },
+  anvil(ctx, x, base) {
+    px(ctx, x + 4, base - 6, 8, 6, '#2a2628'); px(ctx, x + 2, base - 2, 12, 2, '#3a3436');
+    px(ctx, x, base - 11, 16, 5, '#3a3a44'); px(ctx, x, base - 11, 16, 1, '#8a8a98');
+    poly(ctx, [[x + 16, base - 11], [x + 22, base - 9], [x + 16, base - 7]], '#3a3a44');
+    px(ctx, x + 5, base - 13, 6, 2, '#ff8a3a'); px(ctx, x + 6, base - 13, 3, 1, '#ffe0a0');
+  },
+  crucible(ctx, x, base, th, o, r, lights, em) {
+    poly(ctx, [[x, base - 16], [x + 18, base - 16], [x + 15, base], [x + 3, base]], '#2a2224');
+    px(ctx, x + 1, base - 16, 16, 1, '#5a4a48'); px(ctx, x + 2, base - 12, 14, 2, '#3a3032');
+    px(ctx, x + 2, base - 17, 14, 2, '#ff6a1a'); px(ctx, x + 5, base - 17, 6, 1, '#ffd060');
+    thickLine(ctx, x - 2, base - 22, x + 20, base - 22, 1, '#3a3436'); px(ctx, x - 3, base - 22, 1, 8, '#3a3436'); px(ctx, x + 20, base - 22, 1, 8, '#3a3436');
+    lights.push({ x: x + 9, y: base - 18, r: 50, color: '#ff7030', flicker: 0.2, intensity: 0.5 });
+    em.push({ kind: 'embers', x: x + 9, y: base - 18, rate: 2 });
+  },
+  pipes(ctx, x, base, th, o) {
+    const w = (o.w || 6) * TILE, y = base - 24;
+    px(ctx, x, y, w, 6, '#3a2e2a'); px(ctx, x, y, w, 1, '#6a5a52'); px(ctx, x, y + 5, w, 1, '#1a1210');
+    for (let k = 0; k < w; k += 24) { px(ctx, x + k, y - 1, 3, 8, '#4a3a34'); px(ctx, x + k + 1, y + 6, 1, 18, '#2a201c'); }
+    disc(ctx, x + Math.floor(w / 2), y - 3, 3, '#7a2a1a'); px(ctx, x + Math.floor(w / 2), y - 7, 1, 4, '#3a2e2a');
+  },
+  lavafall(ctx, x, base, th, o, r, lights, em) {
+    // cascata de lava ao fundo (escorre de uma fenda até uma poça)
+    const h = (o.h || 10) * TILE, ramp = ['#5a1004', '#a02a06', '#e05a10', '#ffa030', '#ffe080'];
+    for (let j = 0; j < h; j++) for (let i = 0; i < 10; i++) {
+      const v = 0.45 + Math.sin(j * 0.35 + i * 1.7) * 0.18 + (i > 2 && i < 7 ? 0.2 : -0.1) + hash01(x + i, j, 5) * 0.15;
+      ctx.fillStyle = rampPick(ramp, v, x + 3 + i, base - h + j); ctx.fillRect(x + 3 + i, base - h + j, 1, 1);
+    }
+    poly(ctx, [[x - 2, base - h], [x + 18, base - h], [x + 14, base - h + 6], [x + 2, base - h + 6]], '#1a0c0a');
+    ellipse(ctx, x + 8, base - 2, 14, 3, '#c03a08'); ellipse(ctx, x + 8, base - 2, 8, 2, '#ffa030');
+    lights.push({ x: x + 8, y: base - h / 2, r: 70, color: '#ff6a20', flicker: 0.12, intensity: 0.45 });
+    em.push({ kind: 'embers', x: x + 8, y: base - 4, rate: 5 });
+  },
+  furnace_mouth(ctx, x, base) {
+    // boca de fornalha gigante na encosta da fundição (a porta 'cave' desenha o vão escuro por cima)
+    const c = x + 8, brick = ['#1a0e0c', '#2a1612', '#3a201a', '#4a2a20'];
+    texRect(ctx, c - 34, base - 60, 68, 60, brick, c, { scale: 3, bias: 0.5 });
+    for (let j = 0; j < 60; j += 6) px(ctx, c - 34, base - 60 + j, 68, 1, brick[0]);
+    ellipse(ctx, c, base - 30, 22, 24, '#3a2a24');
+    px(ctx, c - 18, base - 38, 36, 38, '#0a0504');
+    ellipse(ctx, c, base - 38, 18, 10, '#0a0504');
+    for (let k = -16; k <= 16; k += 8) px(ctx, c + k, base - 46, 2, 46, '#2a2226');
+    px(ctx, c - 20, base - 4, 40, 4, '#ff6a1a'); px(ctx, c - 14, base - 3, 28, 2, '#ffc050');
+  },
+  chains(ctx, x, base, th, o) {
+    const top = o.ty * TILE, len = (o.h || 5) * TILE;
+    for (let j = 0; j < len; j += 4) { px(ctx, x + 7, top + j, 3, 3, j % 8 ? '#3a3436' : '#5a5254'); px(ctx, x + 8, top + j + 1, 1, 1, '#1a1416'); }
+    thickLine(ctx, x + 8, top + len, x + 12, top + len + 6, 1, '#6a6264'); px(ctx, x + 11, top + len + 6, 2, 2, '#6a6264');
+  },
+  obsidian(ctx, x, base) {
+    for (const [dx, hh, w] of [[0, 12, 5], [5, 20, 6], [11, 9, 5]]) {
+      poly(ctx, [[x + dx, base], [x + dx + w / 2, base - hh], [x + dx + w, base]], '#14101a');
+      px(ctx, x + dx + Math.floor(w / 2), base - hh + 3, 1, Math.floor(hh / 2), '#6a4aa0');
+    }
+  },
+
   rock(ctx, x, base, th) { ellipse(ctx, x + 8, base - 5, 9, 6, shade(th.ground.fill, -0.2)); ellipse(ctx, x + 7, base - 6, 7, 4, th.ground.fill); },
 };

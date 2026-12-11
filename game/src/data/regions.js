@@ -25,7 +25,7 @@ export const REGIONS = {
   },
   forge: {
     id: 'forge', order: 4, name: 'Forja do Abismo', subtitle: 'Onde se refinam corações de deuses',
-    level: '12–16', boss: 'Vhorz, a Infernarca', bossId: 'vhorz', built: false,
+    level: '12–16', boss: 'Vhorz, a Infernarca', bossId: 'vhorz', built: true,
     station: { area: 'forge_gate', spawn: 'station', name: 'Plataforma da Fundição' },
     theme: { sky: ['#1a0806', '#4a1808'], far: '#2a0e0a', mid: '#200a08', near: '#140604', ground: { top: '#8a3a1a', fill: '#2a1a18', dark: '#160c0a', accent: '#ff6a2a', brick: '#3a2420' }, plank: '#4a3a34', plankDark: '#2a1e1a', water: '#a02a08', waterTop: '#ffb040', ambient: 'rgba(30,6,0,0.5)', weather: 'embers', light: '#ff7a30', music: 'forge' },
   },

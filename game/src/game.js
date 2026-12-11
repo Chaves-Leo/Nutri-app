@@ -132,6 +132,7 @@ export class Game {
     const want = [];
     if (p.flags.train_restored) want.push('forest');
     if (p.flags.tracks_drakmor || p.quests.main_2?.done) want.push('drakmor');
+    if (p.flags.tracks_forge || p.quests.main_3?.done) want.push('forge');
     for (const id of want) {
       if (p.stations[id] || !REGIONS[id]?.built) continue;
       p.stations[id] = true;
@@ -255,7 +256,7 @@ export class Game {
   setFlag(f) {
     if (!pSetFlag(this.profile, f)) return false;
     this.handleQuestEvents(notifyFlag(this.profile, f));
-    if (f === 'train_restored' || f === 'tracks_drakmor') this.unlockStations();
+    if (f === 'train_restored' || f === 'tracks_drakmor' || f === 'tracks_forge') this.unlockStations();
     return true;
   }
 

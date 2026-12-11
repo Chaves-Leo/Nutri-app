@@ -16,6 +16,10 @@ const bruteAnims = {
   atk: attackAnim({ aUF: 200, aLF: 220, w: 230, aUB: 190, aLB: 210, lean: -14, bob: -1 }, { aUF: 80, aLF: 50, w: 10, aUB: 80, aLB: 50, lean: 26, bob: 3 }, { aUF: 40, aLF: 30, w: 20, lean: 16, bob: 2 }),
 };
 
+const castAnims = {
+  atk: attackAnim({ aUF: 175, aLF: 165, w: 160, lean: -6, aUB: 150, aLB: 140 }, { aUF: 85, aLF: 75, w: 85, lean: 16 }, { aUF: 50, aLF: 50, w: 60, lean: 8 }),
+};
+
 const drownedLook = { skin: '#7a9a88', hair: '#24302c', body: '#4a5a52', chest: '#7a5a3a', arm: '#5a6a5e', legs: '#3a443e', boots: '#1e2422', weapon: 'sword', steel: '#8f8068', guard: '#5a4a30', eye: '#c8ff70', belt: '#3a2a20' };
 
 export const ENEMIES = {
@@ -157,6 +161,49 @@ export const ENEMIES = {
     drops: [{ mat: 'diamond', chance: 1, qty: [2, 2] }, { mat: 'iron', chance: 1, qty: [4, 6] }], w: 16, h: 34, aggro: 180,
     attack: { range: 36, windup: 0.55, active: 0.12, recovery: 0.55, mult: 1.45, hb: { x: 0, y: -38, w: 36, h: 36 }, knock: [260, -140], cd: 0.9, lunge: 110, combo: 3, sfx: 'swingHeavy' },
     sprite: { key: 'en_foreman', kind: 'humanoid', look: { scale: 1.3, bulk: 1.35, skin: '#8a9aa8', hair: '#1a1e24', beard: '#c8d0d8', head: 'cap', helm: '#a08a3a', body: '#3a3e48', chest: '#5a4a30', shoulder: '#7a7a80', arm: '#6a7684', legs: '#2a2c34', boots: '#16181e', belt: '#6a4a20', cape: '#2a3040', weapon: 'pick', wood: '#4a3a28', steel: '#b8c8d8', eye: '#7ae8ff' }, base: { lean: 12, aUF: 20, aLF: 60, w: 110 }, anims: meleeAnims, genOpt: { aUF: 20, aLF: 60, armF: 20, lean: 12 } },
+  },
+  // ---------------- Região 4: Forja do Abismo ----------------
+  slag_thrall: {
+    name: 'Servo de Escória', behavior: 'melee', hp: 135, atk: 27, def: 6, poise: 36, speed: 54, xp: 52, gold: [9, 18],
+    drops: [{ mat: 'iron', chance: 0.4, qty: [1, 2] }], w: 12, h: 26, aggro: 160,
+    attack: { range: 30, windup: 0.5, active: 0.1, recovery: 0.55, mult: 1.1, hb: { x: 0, y: -28, w: 28, h: 26 }, knock: [170, -90], cd: 1.0, lunge: 90, combo: 2, status: { burn: 2 }, sfx: 'swing' },
+    sprite: { key: 'en_slag_thrall', kind: 'humanoid', look: { skin: '#3a2a26', hair: null, head: 'cap', helm: '#2a1e1a', body: '#2e2422', chest: '#ff6a1a', arm: '#3a2a26', legs: '#241c1a', boots: '#120c0a', belt: '#5a2a1a', weapon: 'club', wood: '#4a3a34', eye: '#ffb040' }, base: { lean: 14, aUF: 10, aLF: 30, w: 40, aUB: 5, aLB: 20 }, anims: meleeAnims, genOpt: { aUF: 10, aLF: 30, aUB: 5, armF: 10, lean: 16 } },
+  },
+  cinder_priest: {
+    name: 'Sacerdotisa da Brasa', behavior: 'ranged', hp: 100, atk: 25, def: 4, poise: 20, speed: 46, xp: 54, gold: [10, 20],
+    drops: [{ mat: 'iron', chance: 0.25, qty: [1, 2] }, { mat: 'diamond', chance: 0.04, qty: [1, 1] }], w: 12, h: 26, aggro: 250, keepAway: 130,
+    attack: { range: 240, windup: 0.75, active: 0.05, recovery: 0.6, mult: 1.05, cd: 1.9, proj: { kind: 'fireball', speed: 250, w: 10, h: 10, oy: -20, gravity: 0, life: 1.8 }, status: { burn: 3 }, sfx: 'cast' },
+    sprite: { key: 'en_cinder_priest', kind: 'humanoid', look: { skin: '#c88a6a', hair: '#1a0a08', head: 'hood', hood: '#5a1a10', mask: '#2a0e0a', body: '#4a1410', robe: '#3a0e0a', arm: '#4a1410', chest: '#c08a3a', legs: '#2a1210', belt: '#c08a3a', weapon: 'staff', glow: '#ff7a2a', wood: '#2a1a14', eye: '#ffb040' }, base: { lean: 6, aUF: 30, aLF: 50, w: 90 }, anims: castAnims, genOpt: { aUF: 30, aLF: 50, armF: 30, lean: 8 } },
+  },
+  magma_hound: {
+    name: 'Cão de Magma', behavior: 'lunger', hp: 150, atk: 28, def: 6, poise: 60, speed: 96, xp: 56, gold: [8, 16],
+    drops: [{ mat: 'iron', chance: 0.25, qty: [1, 1] }], w: 22, h: 15, aggro: 180,
+    attack: { range: 130, windup: 0.6, active: 0.4, recovery: 0.75, mult: 1.25, hb: { x: -4, y: -17, w: 28, h: 17 }, knock: [280, -160], cd: 1.5, lunge: 380, status: { burn: 2 }, sfx: 'swingHeavy' },
+    sprite: { key: 'en_magma_hound', kind: 'quad', frameW: 46, frameH: 30, look: { body: '#3a2420', belly: '#ff6a1a', bodyDark: '#1a0e0c', len: 14, height: 7, leg: 5, head: 3.4, tail: 6, ears: true, eye: '#ffe080', snout: '#120a08', spikes: '#ff8a2a' } },
+  },
+  anvil_brute: {
+    name: 'Bruto da Bigorna', behavior: 'brute', hp: 430, atk: 36, def: 13, poise: 170, speed: 32, xp: 140, gold: [22, 40],
+    drops: [{ mat: 'iron', chance: 1, qty: [3, 5] }, { mat: 'diamond', chance: 0.12, qty: [1, 1] }], w: 22, h: 40, aggro: 170,
+    attack: { range: 46, windup: 0.85, active: 0.12, recovery: 0.9, mult: 1.6, hb: { x: -6, y: -44, w: 54, h: 44 }, knock: [300, -180], cd: 1.6, shockwave: true, sfx: 'slam', shake: 5 },
+    sprite: { key: 'en_anvil_brute', kind: 'humanoid', look: { scale: 1.5, bulk: 1.75, skin: '#5a3a2e', hair: null, beard: '#2a1a14', body: '#3a2a26', chest: '#2a2224', shoulder: '#5a4a48', arm: '#5a3a2e', legs: '#2a2020', boots: '#141010', belt: '#6a3a1a', weapon: 'club', wood: '#3a3a44', eye: '#ff7a2a' }, base: { lean: 10, aUF: 10, aLF: 20, w: 20 }, anims: bruteAnims, genOpt: { aUF: 10, aLF: 20, armF: 10, lean: 12 } },
+  },
+  ember_wisp: {
+    name: 'Fagulha Errante', behavior: 'flyer', hp: 55, atk: 21, def: 1, poise: 8, speed: 96, xp: 30, gold: [3, 8],
+    drops: [], w: 14, h: 10, aggro: 220, flying: true,
+    attack: { range: 130, windup: 0.5, active: 0.45, recovery: 0.55, mult: 0.9, hb: { x: -4, y: -14, w: 18, h: 12 }, knock: [100, -50], cd: 1.4, dive: 255, status: { burn: 2 }, sfx: 'swing' },
+    sprite: { key: 'en_ember_wisp', kind: 'flyer', frameW: 40, frameH: 30, look: { body: '#e04a10', wingColor: '#ffb040', bodyDark: '#7a1a06', headColor: '#ffd060', eye: '#ffffff', wing: 10, bodyLen: 3, glowCore: '#fff0a0' } },
+  },
+  forge_guard: {
+    name: 'Guarda da Fundição', behavior: 'shield', hp: 200, atk: 28, def: 14, poise: 110, speed: 36, xp: 70, gold: [12, 24],
+    drops: [{ mat: 'iron', chance: 0.6, qty: [2, 3] }], w: 14, h: 28, aggro: 160,
+    attack: { range: 28, windup: 0.55, active: 0.12, recovery: 0.7, mult: 1.25, hb: { x: 0, y: -28, w: 24, h: 26 }, knock: [240, -100], cd: 1.3, lunge: 120, sfx: 'swingHeavy' },
+    sprite: { key: 'en_forge_guard', kind: 'humanoid', look: { scale: 1.1, skin: '#8a5a44', head: 'helm', helm: '#3a3034', plume: '#ff6a1a', body: '#3a2a28', chest: '#6a5a58', shoulder: '#7a6a68', arm: '#4a3a38', legs: '#2a2020', boots: '#141010', offhand: 'shield', shield: '#3a3034', shieldDark: '#1e181a', shieldBoss: '#ff7a2a', weapon: null, eye: '#ffb040' }, base: { lean: 10, aUB: 80, aLB: 92, aUF: 10, aLF: 30 }, anims: bashAnims, genOpt: { aUF: 10, aLF: 30, aUB: 80, armF: 10, lean: 12 } },
+  },
+  overseer: {
+    name: 'Halvard, o Mestre-Fundidor', elite: true, behavior: 'brute', hp: 1300, atk: 34, def: 13, poise: 260, speed: 40, xp: 520, gold: [160, 220],
+    drops: [{ mat: 'diamond', chance: 1, qty: [2, 2] }, { mat: 'iron', chance: 1, qty: [5, 8] }], w: 24, h: 44, aggro: 190,
+    attack: { range: 50, windup: 0.75, active: 0.12, recovery: 0.75, mult: 1.6, hb: { x: -6, y: -48, w: 58, h: 48 }, knock: [320, -200], cd: 1.1, shockwave: true, status: { burn: 3 }, sfx: 'slam', shake: 6 },
+    sprite: { key: 'en_overseer', kind: 'humanoid', look: { scale: 1.6, bulk: 1.6, skin: '#9a6a50', hair: '#1a1210', beard: '#5a3a2a', head: 'helm', helm: '#2a2224', plume: '#ff7a2a', body: '#3a2a26', chest: '#7a3a1a', shoulder: '#6a5a58', arm: '#9a6a50', legs: '#2a2020', boots: '#141010', belt: '#c08a3a', cape: '#5a1a10', weapon: 'club', wood: '#ff7a2a', eye: '#ffd060' }, base: { lean: 10, aUF: 10, aLF: 20, w: 20 }, anims: bruteAnims, genOpt: { aUF: 10, aLF: 20, armF: 10, lean: 12 } },
   },
 };
 

@@ -214,6 +214,73 @@ test('drakmor: áreas, portas, inimigos, chefe, missões e liberação do trem c
   for (const sh of [SHOPS.sel, SHOPS.korr]) for (const r of sh.recipes || []) assert.ok(RECIPES[r] && ITEMS[RECIPES[r].result], r);
 });
 
+test('elites: todo inimigo elite gera a flag da posição, qualquer que seja a letra no mapa (Gorst usa G)', async () => {
+  const { AREAS, getLevel, eliteKey } = await import('../../src/world/areas/index.js');
+  const { ENEMIES } = await import('../../src/data/enemies.js');
+  const { QUESTS } = await import('../../src/data/quests.js');
+  const keys = new Set();
+  for (const a of Object.values(AREAS)) {
+    for (const m of getLevel(a.id).markers) {
+      const id = a.legend?.[m.ch];
+      if (!id) continue;
+      const k = eliteKey(a.id, m, id);
+      assert.equal(!!k, !!ENEMIES[id].elite, `${a.id}:${m.ch}`);
+      if (k) keys.add(k);
+    }
+  }
+  assert.ok(keys.has('elite_drakmor_galerias_84'), 'Gorst precisa gerar a flag que side_foreman espera');
+  // toda missão que espera um elite aponta para um elite que existe no mapa
+  for (const q of Object.values(QUESTS)) for (const st of q.stages) {
+    if (st.obj.type === 'flag' && st.obj.flag.startsWith('elite_')) assert.ok(keys.has(st.obj.flag), st.obj.flag);
+  }
+});
+
+test('forja: áreas, portas, perigos, inimigos, chefe, missões, lojas e liberação do trem consistentes', async () => {
+  const { AREAS, resolveSpawn, getLevel } = await import('../../src/world/areas/index.js');
+  const { ENEMIES } = await import('../../src/data/enemies.js');
+  const { REGIONS } = await import('../../src/data/regions.js');
+  const { QUESTS } = await import('../../src/data/quests.js');
+  const { NPCS, SCENES } = await import('../../src/data/npcs.js');
+  const { SHOPS } = await import('../../src/data/shops.js');
+  const { RECIPES } = await import('../../src/data/recipes.js');
+  const { ITEMS } = await import('../../src/data/items.js');
+  assert.equal(REGIONS.forge.built, true);
+  assert.ok(AREAS[REGIONS.forge.station.area]);
+  const fg = Object.values(AREAS).filter((a) => a.region === 'forge');
+  assert.ok(fg.length >= 6);
+  let lava = 0, vib = 0, vents = 0;
+  for (const a of fg) {
+    const lvl = getLevel(a.id);
+    assert.ok(lvl.w > 10 && lvl.h >= 17, a.id);
+    for (let i = 0; i < lvl.grid.length; i++) if (lvl.grid[i] === 5) lava++;
+    vib += lvl.markers.filter((m) => m.ch === 'V').length;
+    for (const o of a.objects) {
+      if (o.type === 'door') assert.ok(resolveSpawn(o.to, o.spawn), `${a.id} → ${o.to}:${o.spawn}`);
+      if (o.type === 'npc') assert.ok(NPCS[o.id], o.id);
+      if (o.type === 'keyitem') { assert.ok(ITEMS[o.item], o.item); assert.ok(SCENES[o.scene], o.scene); }
+      if (o.type === 'flamevent') {
+        vents++;
+        assert.ok(o.period > 0.75 + 0.85, `${a.id} grelha ${o.tx}: período curto demais`);
+        // a grelha fica sobre chão firme
+        const gy = lvl.groundBelow(o.tx * 16 + 8, (o.ty ?? 2) * 16);
+        assert.ok(gy !== null && lvl.tile(o.tx, gy / 16) === 1, `${a.id} grelha ${o.tx} sem chão`);
+      }
+    }
+    for (const v of Object.values(a.legend)) assert.ok(ENEMIES[v], v);
+    for (const k of Object.keys(a.chests || {})) { const [x, y] = k.split(',').map(Number); assert.ok(lvl.markers.some((m) => m.ch === 'H' && m.tx === x && m.ty === y), `${a.id} baú ${k}`); }
+  }
+  assert.ok(lava > 100, 'a Forja precisa de lava');
+  assert.ok(vib >= 2, 'veios de vibranium');
+  assert.ok(vents >= 10, 'grelhas de fogo');
+  assert.ok(fg.some((a) => a.objects.some((o) => o.type === 'boss' && o.id === 'vhorz')));
+  for (const sc of ['vhorz_intro', 'vhorz_phase2', 'vhorz_death']) assert.ok(SCENES[sc], sc);
+  for (const q of ['main_4', 'side_slag', 'side_coal', 'side_overseer', 'side_ribbon']) { assert.ok(QUESTS[q], q); assert.ok(NPCS[QUESTS[q].giver], q); }
+  for (const sh of [SHOPS.mila, SHOPS.dorn]) for (const r of sh.recipes || []) assert.ok(RECIPES[r] && ITEMS[RECIPES[r].result], r);
+  for (const e of SHOPS.mila.stock) assert.ok(e.mat || ITEMS[e.item], JSON.stringify(e));
+  // as quatro armas épicas (tier 4) custam vibranium e só existem na Forja do Dorn
+  for (const r of ['r_abyss_edge', 'r_infernal_staff', 'r_cinder_bow', 'r_ember_fangs']) assert.equal(RECIPES[r].cost.vibranium, 1, r);
+});
+
 test('save: ida e volta, corrupção detectada e sanitização', () => {
   const p = newProfile('archer');
   p.gold = 321; p.materials.iron = 7; p.flags.boss_grael = true;

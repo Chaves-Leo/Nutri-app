@@ -98,6 +98,13 @@ export const ITEMS = {
   t_frost_core: T({ name: 'Núcleo de Geada', classes: null, tier: 3, rarity: 'raro', stats: { atk: 6, mag: 6, resMax: 15 }, value: 360, desc: 'Arrancado da picareta de Gorst. Uma pedra de gelo que não derrete.' }),
   t_granite_heart: T({ name: 'Coração de Granito', classes: null, tier: 4, rarity: 'épico', stats: { maxHp: 60, def: 6 }, value: 700, desc: 'Um pedaço do peito de Torrak. Pesa como uma promessa.' }),
 
+  // ---------------- Forja do Abismo (tier 4, vibranium) ----------------
+  a_magma_plate: A({ name: 'Couraça de Magma-Aço', classes: null, tier: 4, rarity: 'épico', stats: { def: 18, maxHp: 60 }, value: 900, look: { body: '#4a2a24', chest: '#8a3a1a', shoulder: '#6a5a58', arm: '#3a2622', cape: '#6a1a0a', armor: true }, desc: 'Aço temperado em lava, com veios de vibranium. Ainda está morna.' }),
+  h_forge_mask: H({ name: 'Máscara de Fundidor', classes: null, tier: 4, rarity: 'raro', stats: { def: 8, maxHp: 25, atk: 3, mag: 3 }, value: 420, look: { head: 'helm', helm: '#3a3034', plume: '#ff7a2a' }, desc: 'Ferro grosso com uma fenda estreita. Feita para olhar dentro da fornalha.' }),
+  t_slag_charm: T({ name: 'Amuleto de Escória', classes: null, tier: 3, rarity: 'raro', stats: { maxHp: 35, def: 4, resMax: 10 }, value: 380, desc: 'Escória fundida em forma de gota. Orla diz que espanta o calor.' }),
+  t_overseer_seal: T({ name: 'Selo do Mestre-Fundidor', classes: null, tier: 4, rarity: 'épico', stats: { atk: 8, mag: 8, crit: 0.04 }, value: 760, desc: 'O selo que Halvard punha em cada lâmina aprovada. Nenhuma voltou.' }),
+  t_infernal_heart: T({ name: 'Coração Infernal', classes: null, tier: 4, rarity: 'épico', stats: { atk: 6, mag: 6, maxHp: 30 }, value: 900, effects: { burnChance: 0.1 }, desc: 'Uma brasa da coroa de Vhorz. Seus golpes às vezes incendeiam.' }),
+
   // ---------------- Comuns a todas as classes ----------------
   a_padded_coat: A({ name: 'Gibão Acolchoado', classes: null, tier: 1, rarity: 'comum', stats: { def: 4, maxHp: 12 }, value: 70, look: { body: '#7a6a4a', arm: '#6a5a3a', chest: '#a89060' }, desc: 'Qualquer um veste. Ninguém fica bonito.' }),
   h_leather_cap: H({ name: 'Elmo de Couro', classes: null, tier: 1, rarity: 'comum', stats: { def: 2, maxHp: 6 }, value: 45, look: { head: 'cap', helm: '#7a5a38' }, desc: 'Couro fervido e rebites. Melhor que nada.' }),
@@ -116,6 +123,8 @@ export const ITEMS = {
   k_amago_vhalor: { type: 'key', name: 'Fragmento de Âmago (Vhalor)', stack: 1, rarity: 'lendário', value: 0, desc: 'Um coração de deus do tamanho de um punho. Ainda bate.' },
   k_amago_forest: { type: 'key', name: 'Fragmento de Âmago (Floresta)', stack: 1, rarity: 'lendário', value: 0, desc: 'Verde e quente como seiva. Bate devagar, como quem dorme.' },
   k_amago_drakmor: { type: 'key', name: 'Fragmento de Âmago (Drakmor)', stack: 1, rarity: 'lendário', value: 0, desc: 'Azul e gelado. Bate forte, como um martelo na bigorna.' },
+  k_amago_forge: { type: 'key', name: 'Fragmento de Âmago (Forja)', stack: 1, rarity: 'lendário', value: 0, desc: 'Vermelho e quente demais para segurar sem luva. Bate rápido, como quem tem pressa.' },
+  k_ember_ribbon: { type: 'key', name: 'Fita Chamuscada', stack: 1, rarity: 'raro', value: 0, desc: 'Uma fita de cabelo cor de brasa, queimada nas pontas. Bordado: "L."' },
   k_engineer_journal: { type: 'key', name: 'Diário do Engenheiro', stack: 1, rarity: 'raro', value: 0, desc: 'Capa de couro congelada. Plantas dos trilhos e anotações sobre "o Maquinista".' },
   k_scout_map: { type: 'key', name: 'Mapa do Batedor', stack: 1, rarity: 'incomum', value: 0, desc: 'Couro riscado a carvão. Mostra trilhas até as montanhas de Drakmor.' },
   k_tobb_locket: { type: 'key', name: 'Medalhão Encharcado', stack: 1, rarity: 'comum', value: 0, desc: 'Encontrado nas grutas sob o cais. Pertence ao filho de Tobb.' },

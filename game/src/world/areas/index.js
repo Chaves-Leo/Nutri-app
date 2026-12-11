@@ -2,9 +2,16 @@
 import * as vhalor from './vhalor.js';
 import * as forest from './forest.js';
 import * as drakmor from './drakmor.js';
+import * as forge from './forge.js';
 import { Level } from '../level.js';
+import { enemyDef } from '../../data/enemies.js';
 
-export const AREAS = { ...vhalor, ...forest, ...drakmor };
+export const AREAS = { ...vhalor, ...forest, ...drakmor, ...forge };
+
+// Elites (def.elite) têm uma flag por posição: morto uma vez, não volta, e missões podem esperar por ela.
+export function eliteKey(areaId, marker, enemyId) {
+  return enemyDef(enemyId)?.elite ? `elite_${areaId}_${marker.tx}` : null;
+}
 
 const levelCache = new Map();
 export function getLevel(areaId) {
